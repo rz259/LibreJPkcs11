@@ -4,6 +4,12 @@ A Java API for interacting with PKCS#11 devices (HSMs and software tokens) using
 
 ---
 
+# License
+
+This project is licensed under the MIT License – see the [LICENSE](LICENSE) file for details.
+
+Use at your own risk. The author is not responsible for any damages or losses.
+
 # Hardware Security Modules (HSM)
 
 There are many different kinds of HSMs available. I only had access to 
