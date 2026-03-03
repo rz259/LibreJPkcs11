@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Configuration status="error">
+	<Appenders>
+	   <!-- Appender for the console -->
+		<Console name="ConsoleAppender" target="SYSTEM_OUT">
+			<PatternLayout
+				pattern="%d{yyyy-MM-dd HH:mm:ss} %p %msg%n" />
+		</Console>
+
+      <!-- RollingFile Appender -->
+        <RollingFile 
+           name="RollingFileAppender" 
+           fileName="/var/log/tinypkcs11/tinypkcs11.log" 
+           filePattern="/var/log/tinypkcs11/tinypkcs11-%d{yyyy-MM}.log">
+         <PatternLayout>
+		   <Pattern>[%d{yyyy-MM-dd HH:mm:ss}] %-5level %logger{36} - %msg%n</Pattern>
+         </PatternLayout>
+         <Policies>
+            <TimeBasedTriggeringPolicy interval="1" modulate="true" />
+         </Policies>
+            <DefaultRolloverStrategy max="12" />
+        </RollingFile>
+    </Appenders>
+     
+	<Loggers>
+		<!-- Logger für die Konsole -->
+		<Logger name="ConsoleLogger" level="info" additivity="false">
+			<AppenderRef ref="ConsoleAppender" />
+		</Logger>
+
+		<!-- Logger für die Datei tinypkcs11.log -->
+		<Logger name="FileLogger" level="info" additivity="false">
+			<AppenderRef ref="RollingFileAppender" />
+		</Logger>
+
+
+
+		<Root level="info">
+			<AppenderRef ref="ConsoleAppender" />
+		</Root>
+	</Loggers>
+</Configuration>
