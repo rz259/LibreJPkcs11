@@ -16,7 +16,7 @@ public class Pkcs11ConnectConfigParser
 	{
 		String json;
 		String modulePath;
-		long slotId;
+		String serialNumber; 
 		boolean readWrite;
 		UserType userType;
 		String pinFile;
@@ -25,11 +25,12 @@ public class Pkcs11ConnectConfigParser
 		{
 			json = Files.readString(Paths.get(fileName));
 			modulePath = extract(json, "modulePath");
-			slotId = Long.parseLong(extract(json, "slotId"));
+			serialNumber = extract(json, "serialNumber");
+			
 			readWrite = Boolean.parseBoolean(extract(json, "readWrite"));
 			userType = UserType.valueOf(extract(json, "userType"));
 			pinFile = extract(json, "pinFile");
-			return new Pkcs11ConnectConfig(modulePath, slotId, readWrite, userType, pinFile);
+			return new Pkcs11ConnectConfig(modulePath,serialNumber, readWrite, userType, pinFile);
 		}
 		catch (IOException e)
 		{

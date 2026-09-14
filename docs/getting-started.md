@@ -17,12 +17,12 @@ There are two ways for creating a configuration:
 For a NitroKey HSM2 (or comparable) 
 
 	private Pkcs11ConnectConfig configLinuxNitroHsm2 = new Pkcs11ConnectConfig("/usr/local/lib/opensc-pkcs11.so",
-	    0, true, UserType.USER, "/etc/librepki/hsm.pin");
+	    "DEVICE SERIALNUMBER", true, UserType.USER, "/etc/librepki/hsm.pin");
 
 If you are using SoftHSM2: 
 
 	private Pkcs11ConnectConfig configLinuxSoftHsm2 = new Pkcs11ConnectConfig("/usr/lib/softhsm/libsofthsm2.so", 
-			290970634L, true, UserType.USER, "/etc/librepki/softhsm2.pin");
+			"DEVICE SERIANLNUMBER", true, UserType.USER, "/etc/librepki/softhsm2.pin");
 	    
 ### Configuration file
 
@@ -32,7 +32,7 @@ NitroKey HSM2 (nitrohsm2.config):
 
 {
   "modulePath"  : "/usr/local/lib/opensc-pkcs11.so",
-  "slotId"      : 0,
+  "serialNumber": "DEVICE SERIALNUMBER",
   "readWrite"   : true,
   "userType"    : "USER",
   "pinFile"     : "/etc/librepki/hsm.pin"
@@ -42,7 +42,7 @@ SoftHSM2 (softhsm2.config):
 
 {
   "modulePath" : "/usr/lib/softhsm/libsofthsm2.so",
-  "slotId"     : 942212769,
+  "serialNumber": "DEVICE SERIALNUMBER",
   "readWrite"  : true,
   "userType"   : "USER",
   "pinFile"    : "/etc/librepki/softhsm2.pin"
@@ -56,16 +56,17 @@ Pay attention to the slot id, of you are using SoftHSM2 - the first slot is cert
 
 Now you can create the instance for the client api:
 
-    IPkcs11ClientApi clientApi = Pkcs11ClientApi.connect(config);
+    Pkcs11ClientFactory factory = new Pkcs11ClientFactory();
+	IPkcs11ClientApi clientApi = factory.connect(config);
+
   
 If you are using a configuration file you can create the client api similarly:
 
-    IPkcs11ClientApi clientApi = Pkcs11ClientApi.connect("softhsm2.config");
+    Pkcs11ClientFactory factory = new Pkcs11ClientFactory();
+    Pkcs11ConnectConfigPconfig = Pkcs11ConnectConfig.fromFile("YOUR CONFIGURATION FILENAME");
+	IPkcs11ClientApi clientApi = factory.connect(config);
 
-or 
-
-    IPkcs11ClientApi clientApi = Pkcs11ClientApi.connect("nitrohsm2.config");
-  
+ 
   
 And now you're ready to write your first pkcs11 program.
 
@@ -84,7 +85,7 @@ Here's how to get a list of available slots
 		
 And if you want to know more about your token		
 		
-	 Pkcs11TokenInfo tokenInfo = clientApi.getTokenInfo();		
+	 Pkcs11TokenInfo tokenInfo = clientApi.getTokenInfo(slotId);		
     System.out.println("Tokenlabel : " + tokenInfo.getLabel());
     System.out.println("Token hardware version : " + tokenInfo.getHardwareVersion());
     System.out.println("Token firmware version : " + tokenInfo.getFirmwareVersion());
@@ -94,6 +95,25 @@ When you try do use a certain function (rsp. mechanism) it is always a good idea
  	public boolean isMechanismSupported(long requestedMechanism)
  	
  from the ClientApi-interface
+
+
+ The functions we have used up to now don't need a session, so it was easy to call those functions (getSlotList, getInfo, ...).
+
+ However must of the functions need a session, so you first have to acquire a session. The following code shows how to do that:
+
+ 		try(Pkcs11Session session = clientApi.openSession(config))
+		{
+  	      System.out.println("creating key service");
+	  	  keyService = clientApi.createKeyService();
+
+  		  System.out.println("creating signature service");
+		  signatureServiceRSA = clientApi.createSignatureService(Pkcs11Constants.CKM_RSA_PKCS);
+		  signatureServiceEC = clientApi.createSignatureService(Pkcs11Constants.CKM_ECDSA);
+          // now you can use the services to create keys and sign data
+
+        }
+Since you create the session in a try-with-resources-statement the session will be automatically closed when you are done with your code.
+
  
   	
 

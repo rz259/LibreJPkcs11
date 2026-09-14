@@ -14,18 +14,16 @@ import de.rziegaus.pkcs11.key.Pkcs11SecretKey;
 
 public class Pkcs11EncryptionService implements IPkcs11EncryptionService
 {
-  private final Pkcs11Session session;
   private final IPkcs11NativeApi nativeApi;
   private       Pkcs11AesParams params;
   
-	public Pkcs11EncryptionService(Pkcs11Session session, IPkcs11NativeApi nativeApi)
+	public Pkcs11EncryptionService(IPkcs11NativeApi nativeApi)
 	{
-		this.session = session;
 		this.nativeApi = nativeApi;
 	}
 	
 	@Override
-	public void encryptInit(Pkcs11SecretKey secretKey, Pkcs11AesParams params)
+	public void encryptInit(Pkcs11Session session, Pkcs11SecretKey secretKey, Pkcs11AesParams params)
 	{
 		try (Arena arena = Arena.ofConfined())
 		{
@@ -52,14 +50,14 @@ public class Pkcs11EncryptionService implements IPkcs11EncryptionService
 				
 			}
 			
-			nativeApi.encryptInit(getSessionId(), mechanism.segment(), secretKey.getKeyHandle());
+			nativeApi.encryptInit(session.getSessionId(), mechanism.segment(), secretKey.getKeyHandle());
 		}
 	}
 
 
 	
 	@Override
-	public byte[] encrypt(byte[] plainText)
+	public byte[] encrypt(Pkcs11Session session, byte[] plainText)
 	{
 		try (Arena arena = Arena.ofConfined())
 		{
@@ -83,7 +81,7 @@ public class Pkcs11EncryptionService implements IPkcs11EncryptionService
 
 			pEncryptedLen.set(ValueLayout.JAVA_LONG, 0, estimatedOutLen);
 
-			nativeApi.encrypt(getSessionId(), inputSeg, plainText.length, outputSeg, pEncryptedLen);
+			nativeApi.encrypt(session.getSessionId(), inputSeg, plainText.length, outputSeg, pEncryptedLen);
 			int actualLen = (int) pEncryptedLen.get(ValueLayout.JAVA_LONG, 0);
 			return outputSeg.asSlice(0, actualLen).toArray(ValueLayout.JAVA_BYTE);
 		}
@@ -92,19 +90,19 @@ public class Pkcs11EncryptionService implements IPkcs11EncryptionService
 
 
 	@Override
-	public byte[] encryptUpdate(byte[] plainTextPart)
+	public byte[] encryptUpdate(Pkcs11Session session, byte[] plainTextPart)
 	{
 		throw new UnsupportedOperationException("Not yet implemented");
 	}
 
 	@Override
-	public byte[] encryptFinal(byte[] encryptedData)
+	public byte[] encryptFinal(Pkcs11Session session, byte[] encryptedData)
 	{
 		throw new UnsupportedOperationException("Not yet implemented");
 	}
 
 	@Override
-	public void decryptInit(Pkcs11SecretKey secretKey, Pkcs11AesParams params)
+	public void decryptInit(Pkcs11Session session, Pkcs11SecretKey secretKey, Pkcs11AesParams params)
 	{
 		try (Arena arena = Arena.ofConfined())
 		{
@@ -124,12 +122,12 @@ public class Pkcs11EncryptionService implements IPkcs11EncryptionService
 				default -> throw new IllegalArgumentException("Unsupported AES mode: " + params.getMode());
 			}
 
-			nativeApi.decryptInit(getSessionId(), mechanism.segment(), secretKey.getKeyHandle());
+			nativeApi.decryptInit(session.getSessionId(), mechanism.segment(), secretKey.getKeyHandle());
 		}
 	}
 
 	@Override
-	public byte[] decrypt(byte[] input)
+	public byte[] decrypt(Pkcs11Session session, byte[] input)
 	{
 		try (Arena arena = Arena.ofConfined())
 		{
@@ -137,13 +135,13 @@ public class Pkcs11EncryptionService implements IPkcs11EncryptionService
 			MemorySegment pDecryptedLen = arena.allocate(ValueLayout.JAVA_LONG);
 			MemorySegment inSeg = arena.allocateFrom(ValueLayout.JAVA_BYTE, input);
 
-			nativeApi.decrypt(getSessionId(), inSeg, input.length, MemorySegment.NULL, pDecryptedLen);
+			nativeApi.decrypt(session.getSessionId(), inSeg, input.length, MemorySegment.NULL, pDecryptedLen);
 
 			long outLen = pDecryptedLen.get(ValueLayout.JAVA_LONG, 0);
 			MemorySegment outSeg = arena.allocate(outLen);
 
 			// decrypt
-			nativeApi.decrypt(getSessionId(), inSeg, input.length, outSeg, pDecryptedLen);
+			nativeApi.decrypt(session.getSessionId(), inSeg, input.length, outSeg, pDecryptedLen);
 
 			int actualLen = (int) pDecryptedLen.get(ValueLayout.JAVA_LONG, 0);
 			return outSeg.asSlice(0, actualLen).toArray(ValueLayout.JAVA_BYTE);
@@ -151,21 +149,15 @@ public class Pkcs11EncryptionService implements IPkcs11EncryptionService
 	}
 
 	@Override
-	public byte[] decryptUpdate(byte[] encryptedTextPart)
+	public byte[] decryptUpdate(Pkcs11Session session, byte[] encryptedTextPart)
 	{
 		throw new UnsupportedOperationException("Not yet implemented");
 	}
 
 	@Override
-	public byte[] decryptFinal(byte[] plainText)
+	public byte[] decryptFinal(Pkcs11Session session, byte[] plainText)
 	{
 		throw new UnsupportedOperationException("Not yet implemented");
 	}
-
-	public long getSessionId()
-	{
-		return session.getSessionId();
-	}
-
 
 }

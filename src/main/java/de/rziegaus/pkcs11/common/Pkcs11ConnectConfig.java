@@ -7,7 +7,7 @@ import de.rziegaus.pkcs11.common.Pkcs11Enums.UserType;
  * log in to that session
  * 
  * @param modulePath describes the path of the shared libary to load
- * @param slotId     describes the slot to use
+ * @param serialNumber describes the serialnumber of the device to use
  * @param readWrite  determines if the session to create should be a r/w or a
  *                   r/o session
  * @param userType   determines if to login as as user oder a security officer
@@ -15,7 +15,12 @@ import de.rziegaus.pkcs11.common.Pkcs11Enums.UserType;
  * 
  * */
 
-public record Pkcs11ConnectConfig(String modulePath, long slotId, boolean readWrite, UserType userType, String pinFile)
+public record Pkcs11ConnectConfig(
+		String modulePath, 
+		String serialNumber, 
+		boolean readWrite, 
+		UserType userType, 
+		String pinFile)
 {
 	public static Pkcs11ConnectConfig fromFile(String fileName) 
 	{

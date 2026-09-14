@@ -8,9 +8,10 @@ public class Pkcs11Slot
   private final String hardwareVersion;
   private final String firmwareVersion;
   private final boolean tokenPresent;
+  private final String serialNumber;
   
 	public Pkcs11Slot(long slotId, String description, String manufacturerId, String hardwareVersion, String firmwareVersion,
-	    boolean tokenPresent)
+	    boolean tokenPresent, String serialNumber)
 	{
 		super();
 		this.slotId = slotId;
@@ -19,8 +20,15 @@ public class Pkcs11Slot
 		this.hardwareVersion = hardwareVersion;
 		this.firmwareVersion = firmwareVersion;
 		this.tokenPresent = tokenPresent;
+		this.serialNumber = serialNumber;
 	}
 
+	public Pkcs11Slot(long slotId) 
+	{
+    this(slotId, "", "", "", "", false, "");
+  }
+	
+	
 	public long getSlotId()
 	{
 		return slotId;
@@ -36,13 +44,11 @@ public class Pkcs11Slot
 		return manufacturerId;
 	}
 
-	
 
 	public String getHardwareVersion()
 	{
 		return hardwareVersion;
 	}
-
 
 
 	public String getFirmwareVersion()
@@ -51,10 +57,14 @@ public class Pkcs11Slot
 	}
 
 
-
 	public boolean isTokenPresent()
 	{
 		return tokenPresent;
 	}
+	
+  public String getSerialNumber()
+  {
+  	return serialNumber;
+  }
 
 }

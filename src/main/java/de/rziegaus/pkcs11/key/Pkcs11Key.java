@@ -3,15 +3,14 @@ package de.rziegaus.pkcs11.key;
 import java.util.EnumSet;
 import java.util.Objects;
 
-import de.rziegaus.pkcs11.exception.Pkcs11Exception;
+import de.rziegaus.pkcs11.coreapi.Pkcs11Object;
 
-abstract public class Pkcs11Key
+abstract public class Pkcs11Key extends Pkcs11Object
 {
 	public static final String ALGORITHM_RSA = "RSA";
 	public static final String ALGORITHM_EC  = "EC";
 	public static final String ALGORITHM_AES = "AES";
 	
-  private final long keyHandle;
   private String     algorithm;
   private final EnumSet<Pkcs11KeyUsage> usages;
   private final String label;
@@ -19,11 +18,7 @@ abstract public class Pkcs11Key
   
 	public Pkcs11Key(long keyHandle, String algorithm, String label, byte [] keyId, EnumSet<Pkcs11KeyUsage> usages)
 	{
-		if (keyHandle <= 0)
-		{
-			throw new Pkcs11Exception("key handle must be > 0");
-		}
-		this.keyHandle = keyHandle;
+		super(keyHandle);
 		this.algorithm = algorithm;
 		this.label = label;
 		this.keyid = keyId;
@@ -33,7 +28,7 @@ abstract public class Pkcs11Key
 	
 	public final long getKeyHandle()
 	{
-		return keyHandle;
+		return getHandle();
 	}
 	
 	public final String getAlgorithm()
@@ -49,13 +44,13 @@ abstract public class Pkcs11Key
 	@Override
 	public String toString()
 	{
-		return "Pkcs11Key [handle=" + keyHandle + ", algo=" + algorithm + ", usages=" + usages + "]";
+		return "Pkcs11Key [handle=" + getHandle() + ", algo=" + algorithm + ", usages=" + usages + "]";
 	}
 
 	@Override
 	public int hashCode()
 	{
-		return Objects.hash(keyHandle);
+		return Objects.hash(getHandle());
 	}
 
 	@Override
@@ -68,7 +63,7 @@ abstract public class Pkcs11Key
 		if (getClass() != obj.getClass())
 			return false;
 		Pkcs11Key other = (Pkcs11Key) obj;
-		return keyHandle == other.keyHandle;
+		return getHandle()  == other.getHandle();
 	}
 
 
@@ -78,7 +73,7 @@ abstract public class Pkcs11Key
 	}
 
 
-	public byte[] getKeyid()
+	public byte[] getKeyId()
 	{
 		return keyid;
 	}

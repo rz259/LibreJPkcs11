@@ -4,6 +4,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 
 import de.rziegaus.pkcs11.common.Pkcs11Constants;
+import de.rziegaus.pkcs11.coreapi.Pkcs11Session;
 
 public class Pkcs11SoftwareDigestService implements IPkcs11DigestService
 {
@@ -22,26 +23,26 @@ public class Pkcs11SoftwareDigestService implements IPkcs11DigestService
 	}
 
 	@Override
-	public void digestInit()
+	public void digestInit(Pkcs11Session session)
 	{
 		digest.reset();
 	}
 
 	@Override
-	public byte[] digest(byte[] data)
+	public byte[] digest(Pkcs11Session session, byte[] data)
 	{
-		digestInit();
+		digestInit(session);
 		return digest.digest(data);
 	}
 
 	@Override
-	public void digestUpdate(byte[] data)
+	public void digestUpdate(Pkcs11Session session, byte[] data)
 	{
 		digest.update(data);
 	}
 
 	@Override
-	public byte[] digestFinal()
+	public byte[] digestFinal(Pkcs11Session session)
 	{
 		return digest.digest();
 	}

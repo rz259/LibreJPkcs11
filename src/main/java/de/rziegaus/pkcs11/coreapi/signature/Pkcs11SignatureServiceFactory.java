@@ -4,7 +4,6 @@ import java.util.Set;
 
 import de.rziegaus.pkcs11.common.Pkcs11Constants;
 import de.rziegaus.pkcs11.coreapi.IPkcs11NativeApi;
-import de.rziegaus.pkcs11.coreapi.Pkcs11Session;
 import de.rziegaus.pkcs11.exception.Pkcs11InvalidSignatureAlgorithmException;
 
 public class Pkcs11SignatureServiceFactory
@@ -23,12 +22,11 @@ public class Pkcs11SignatureServiceFactory
   		);
   
 	public static IPkcs11SignatureService createSignatureService(
-			Pkcs11Session session, 
 			int mechanism,
 	    IPkcs11NativeApi nativeApi) 
 	{
 		checkMechanism(mechanism);
-		return new Pkcs11SignatureService(session, nativeApi, mechanism);
+		return new Pkcs11SignatureService(nativeApi, mechanism);
 	}
 
 	private static void checkMechanism(int mechanism)

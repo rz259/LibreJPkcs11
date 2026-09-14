@@ -1,9 +1,11 @@
 package de.rziegaus.pkcs11.coreapi;
 
 import static de.rziegaus.pkcs11.common.Pkcs11Types.JAVA_CK_ULONG;
+import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 import java.lang.foreign.Arena;
+import java.lang.foreign.GroupLayout;
 import java.lang.foreign.Linker;
 import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.MemorySegment;
@@ -21,7 +23,7 @@ import java.util.List;
 import de.rziegaus.pkcs11.common.Pkcs11Enums.KeyClass;
 import de.rziegaus.pkcs11.common.Pkcs11Enums.SessionFlag;
 import de.rziegaus.pkcs11.common.Pkcs11Enums.UserType;
-import de.rziegaus.pkcs11.common.Pkcs11ReturnCode;
+import de.rziegaus.pkcs11.common.Pkcs11SessionInfo;
 import de.rziegaus.pkcs11.common.Pkcs11Types;
 import de.rziegaus.pkcs11.coreapi.digest.IPkcs11DigestService;
 import de.rziegaus.pkcs11.coreapi.digest.Pkcs11DigestServiceFactory;
@@ -38,6 +40,14 @@ import de.rziegaus.pkcs11.key.Pkcs11KeyService;
 import de.rziegaus.pkcs11.utils.Pkcs11FFM_Helper;
 import de.rziegaus.pkcs11.utils.Pkcs11Utils;
 
+/**
+ * Implementation class for the Core PKCS#11 API interface {@link de.rziegaus.pkcs11.coreapi.IPkcs11CoreApi}. 
+ *
+ * <p>All methods in this class may throw a {@link de.rziegaus.pkcs11.exception.Pkcs11Exception} if an underlying
+ * PKCS#11 operation fails. This is a runtime exception and does not need to be explicitly
+ * caught, but should be handled appropriately by the caller.</p>
+ */
+
 public class Pkcs11CoreApi implements IPkcs11CoreApi 
 {
 	// private final static Logger logger = LogManager.getLogger(Pkcs11CoreApi.class);
@@ -45,7 +55,13 @@ public class Pkcs11CoreApi implements IPkcs11CoreApi
 	private final IPkcs11NativeApi        nativeApi;
 	private final Linker linker;
 	private final SymbolLookup lookup;
+
 	
+	private static final GroupLayout CK_MECHANISM_LAYOUT = MemoryLayout.structLayout(
+	    JAVA_LONG.withName("mechanism"),                   // CK_MECHANISM_TYPE
+	    ADDRESS.withName("pParameter"),                    // pointer to parameter, NULL if none
+	    JAVA_LONG.withName("ulParameterLen")               // length of parameter
+	);	
 
 	public Pkcs11CoreApi(String modulePath)
 	{
@@ -132,9 +148,10 @@ public class Pkcs11CoreApi implements IPkcs11CoreApi
 			MemorySegment slotInfoSegment = arena.allocate(Pkcs11SlotInfo.CK_SLOT_INFO_LAYOUT);
 			nativeApi.getSlotInfo(slotId, slotInfoSegment);
 			Pkcs11SlotInfo slotInfo = new Pkcs11SlotInfo(slotInfoSegment);
+			Pkcs11TokenInfo tokenInfo = getTokenInfo(slotId);
 			Pkcs11Slot pkcs11Slot = new Pkcs11Slot(slotId, slotInfo.getManufacturerId(),
 					slotInfo.getSlotDescription(), slotInfo.getHardwareVersion(), slotInfo.getFirmwareVersion(), 
-					slotInfo.isTokenPresent());
+					slotInfo.isTokenPresent(), tokenInfo.getSerialNumber().trim());
 			return pkcs11Slot;
 		}
 	}
@@ -176,6 +193,12 @@ public class Pkcs11CoreApi implements IPkcs11CoreApi
 		nativeApi.closeSession(sessionId);
 	}
 
+	@Override
+	public void closeAllSessions(long slotId)
+	{
+		nativeApi.closeAllSessions(slotId);
+	}
+	
 	
 	@Override
 	public void login(long sessionId, UserType userType, byte[] pin)
@@ -197,16 +220,6 @@ public class Pkcs11CoreApi implements IPkcs11CoreApi
 		nativeApi.logout(session.getSessionId());
 	}
 
-
-
-	// @Override
-	public void logout(long sessionId)
-	{
-		// TODO Auto-generated method stub
-		
-	}
-
-	
 	/**
 	 * searches for a key handle using the given parameters label, keyId and keyClass
 	 * a key handle is only found if all three conditions are met
@@ -227,8 +240,8 @@ public class Pkcs11CoreApi implements IPkcs11CoreApi
 	   .withKeyClass(keyClass)
 	  .build();
 		
-		IPkcs11KeyService keyService = createKeyService(session); 
-		List<Pkcs11Key> list = keyService.listKeys(query);
+		IPkcs11KeyService keyService = createKeyService(); 
+		List<Pkcs11Key> list = keyService.listKeys(session, query);
 		return list.isEmpty() ? -1 : list.get(0).getKeyHandle();
 	}		
 
@@ -292,45 +305,46 @@ public class Pkcs11CoreApi implements IPkcs11CoreApi
 			IPkcs11Attribute attrTemplate = Pkcs11AttributeFactory.fromByteArray(attributeType, new byte[0]);
 			MemorySegment template = attrTemplate.toMemorySegment(arena);
 
-			try
-			{
-				nativeApi.getAttributeValue(session.getSessionId(), objectHandle, template, 1);
-				long length = Pkcs11AttributeFactory.getLength(template);
-				if (length <= 0)
-					return Pkcs11AttributeFactory.fromByteArray(attributeType, new byte[0]);
+			nativeApi.getAttributeValue(session.getSessionId(), objectHandle, template, 1);
+			long length = Pkcs11AttributeFactory.getLength(template);
+			if (length <= 0)
+				return Pkcs11AttributeFactory.fromByteArray(attributeType, new byte[0]);
 
-				// allocate required memory
-				MemorySegment valueSegment = arena.allocate(length);
+			// allocate required memory
+			MemorySegment valueSegment = arena.allocate(length);
 
-				// create template for attribute
-				MemorySegment attrWithBuffer = Pkcs11AttributeFactory.createAttribute(arena, attributeType, valueSegment,
-				    length);
+			// create template for attribute
+			MemorySegment attrWithBuffer = Pkcs11AttributeFactory.createAttribute(arena, attributeType, valueSegment,
+			    length);
 
-				// now call again getAttributeValue to get the attribute's value
-				nativeApi.getAttributeValue(session.getSessionId(), objectHandle, attrWithBuffer, 1);
+			// now call again getAttributeValue to get the attribute's value
+			nativeApi.getAttributeValue(session.getSessionId(), objectHandle, attrWithBuffer, 1);
 
-				// read byte array from valueSegment
-				ByteBuffer buffer = valueSegment.asByteBuffer().order(ByteOrder.nativeOrder());
-				byte[] bytes = new byte[buffer.remaining()];
-				buffer.get(bytes);
-				return Pkcs11AttributeFactory.fromByteArray(attributeType, bytes);
-			}
-			catch (Pkcs11Exception e)
-			{
-				long rv = e.getRc();
-				Pkcs11ReturnCode rc = Pkcs11ReturnCode.lookup(rv);
-				if (rc != Pkcs11ReturnCode.CKR_OK)
-				{
-					throw new Pkcs11Exception("C_GetAttributeValue failed with " + rc.name());
-				}
-				else
-				{
-					throw e;
-				}
-			}
+			// read byte array from valueSegment
+			ByteBuffer buffer = valueSegment.asByteBuffer().order(ByteOrder.nativeOrder());
+			byte[] bytes = new byte[buffer.remaining()];
+			buffer.get(bytes);
+			return Pkcs11AttributeFactory.fromByteArray(attributeType, bytes);
 		}
 	}
 
+	@Override
+	public IPkcs11Attribute getAttributeValue(Pkcs11Session session, long objectHandle, long attributeType)
+	{
+    return readAttribute(session, objectHandle, attributeType);		
+	}
+	
+	@Override
+	public void setAttributeValue(Pkcs11Session session, Pkcs11Key key, IPkcs11Attribute[] attributes)
+	{
+		try (Arena arena = Arena.ofConfined())
+		{
+		  MemorySegment template = Pkcs11AttributeFactory.toTemplate(arena, attributes);
+		  nativeApi.setAttributeValue(session.getSessionId(), key.getHandle(), template, attributes.length);
+		}
+	}
+	
+	
 	@Override
 	public List<Long> getMechanismList(long slotId)
 	{
@@ -370,7 +384,7 @@ public class Pkcs11CoreApi implements IPkcs11CoreApi
 	@Override
 	public IPkcs11DigestService createDigestService(Pkcs11Session session, int mechanism, boolean useHardwareHSM)
 	{
-		IPkcs11DigestService digestService = Pkcs11DigestServiceFactory.createDigestService(session, mechanism, false,
+		IPkcs11DigestService digestService = Pkcs11DigestServiceFactory.createDigestService(mechanism, false,
 		    nativeApi);
 		return digestService;
 	}
@@ -383,30 +397,30 @@ public class Pkcs11CoreApi implements IPkcs11CoreApi
 	}
 
 	@Override
-	public IPkcs11KeyService createKeyService(Pkcs11Session session)
+	public IPkcs11KeyService createKeyService()
 	{
-		IPkcs11KeyService keyService = new Pkcs11KeyService(session, this, nativeApi);
+		IPkcs11KeyService keyService = new Pkcs11KeyService(this, nativeApi);
 		return keyService;
 	}
 
 	@Override
-	public Pkcs11DefaultKeyImportExportService createDefaultKeyImportExportService(Pkcs11Session session)
+	public Pkcs11DefaultKeyImportExportService createDefaultKeyImportExportService()
 	{
-		Pkcs11DefaultKeyImportExportService service = new Pkcs11DefaultKeyImportExportService(session, nativeApi);
+		Pkcs11DefaultKeyImportExportService service = new Pkcs11DefaultKeyImportExportService(nativeApi);
 		return service;
 	}
 
 	@Override
-	public IPkcs11EncryptionService createEncryptionService(Pkcs11Session session)
+	public IPkcs11EncryptionService createEncryptionService()
 	{
-		IPkcs11EncryptionService service = new Pkcs11EncryptionService(session, nativeApi);
+		IPkcs11EncryptionService service = new Pkcs11EncryptionService(nativeApi);
 		return service;
 	}
 
 	@Override
-	public IPkcs11SignatureService createSignatureService(Pkcs11Session session, int mechanism)
+	public IPkcs11SignatureService createSignatureService(int mechanism)
 	{
-		IPkcs11SignatureService service = Pkcs11SignatureServiceFactory.createSignatureService(session, mechanism, nativeApi);
+		IPkcs11SignatureService service = Pkcs11SignatureServiceFactory.createSignatureService(mechanism, nativeApi);
 		return service;
 	}
 	
@@ -492,15 +506,647 @@ public class Pkcs11CoreApi implements IPkcs11CoreApi
 			}
 			return result;
 		}
+	}
+
+	@Override
+	public long copyObject(Pkcs11Session session, long hObject, IPkcs11Attribute[] attributes)
+	{
+		try(Arena arena = Arena.ofConfined())
+		{
+			MemorySegment objHandle = arena.allocate(ValueLayout.JAVA_LONG.byteSize());
+		  nativeApi.copyObject(session.getSessionId(), hObject, Pkcs11AttributeFactory.toTemplate(arena, attributes), attributes.length, objHandle);
+		  long handle = objHandle.getAtIndex(ValueLayout.JAVA_LONG, 0);
+		  return handle;
+		}
 	}	
 
 
 
-
-
-
-
-
-
+// NEW!!!
 	
-}
+	
+	
+
+
+		@Override
+		public byte[] getOperationState(Pkcs11Session session)
+		{
+			try (Arena arena = Arena.ofConfined())
+			{
+				// First, query the required length
+				MemorySegment stateLenSeg = arena.allocate(Pkcs11Types.JAVA_CK_ULONG);
+				nativeApi.getOperationState(session.getSessionId(), MemorySegment.NULL, stateLenSeg);
+				long stateLen = Pkcs11Types.getULong(stateLenSeg, 0);
+
+				// Allocate buffer for actual operation state
+				MemorySegment stateSeg = arena.allocate(stateLen);
+				nativeApi.getOperationState(session.getSessionId(), stateSeg, stateLenSeg);
+
+				// Copy result into Java byte array
+				byte[] result = new byte[(int) stateLen];
+				stateSeg.asByteBuffer().get(result);
+				return result;
+			}
+		}
+
+
+		@Override
+		public void setOperationState(Pkcs11Session session, byte[] operationState, Pkcs11Key encryptionKey,
+		    Pkcs11Key authenticationKey)
+		{
+		    try (Arena arena = Arena.ofConfined())
+		    {
+		        // Allocate MemorySegment and copy operation state bytes
+		        MemorySegment stateSeg = arena.allocate(operationState.length);
+		        stateSeg.asByteBuffer().put(operationState);
+
+		        // Call native API with session, buffer, and key handles
+		        nativeApi.setOperationState(
+		            session.getSessionId(),
+		            stateSeg,
+		            operationState.length,
+		            encryptionKey.getKeyHandle(),
+		            authenticationKey.getKeyHandle()
+		        );
+		    }
+		}		
+		
+		@Override
+		public Pkcs11SessionInfo getSessionInfo(Pkcs11Session session)
+		{
+			try (Arena arena = Arena.ofConfined())
+			{
+				MemorySegment infoSeg = arena.allocate(Pkcs11SessionInfo.LAYOUT.byteSize());
+				nativeApi.getSessionInfo(session.getSessionId(), infoSeg);
+				return new Pkcs11SessionInfo(infoSeg);
+			}
+		}
+
+		@Override
+		public void sessionCancel(Pkcs11Session session, long flags)
+		{
+			nativeApi.sessionCancel(session.getSessionId(), flags);
+		}
+
+		// ============================================================
+		// Object Management
+		// ============================================================
+		@Override
+		public long getObjectSize(Pkcs11Session session, Pkcs11Object object)
+		{
+			try (Arena arena = Arena.ofConfined())
+			{
+				MemorySegment sizeSeg = arena.allocate(Pkcs11Types.JAVA_CK_ULONG);
+				nativeApi.getObjectSize(session.getSessionId(), object.getHandle(), sizeSeg);
+				return Pkcs11Types.getULong(sizeSeg, 0);
+			}
+		}
+
+		// ============================================================
+		// Slot / Event Management
+		// ============================================================
+		@Override
+		public long waitForSlotEvent(boolean block)
+		{
+			try (Arena arena = Arena.ofConfined())
+			{
+				MemorySegment slotSeg = arena.allocate(Pkcs11Types.JAVA_CK_ULONG);
+				nativeApi.waitForSlotEvent(block ? 1 : 0, slotSeg, MemorySegment.NULL);
+				long slotId = Pkcs11Types.getULong(slotSeg, 0);
+				return slotId;
+			}
+		}
+
+		// ============================================================
+		// Digest / Encryption / Signature Combined Operations
+		// ============================================================
+		@Override
+		public void digestKey(Pkcs11Session session, Pkcs11Key key)
+		{
+			nativeApi.digestKey(session.getSessionId(), key.getKeyHandle());
+		}
+
+		@Override
+		public byte[] digestEncryptUpdate(Pkcs11Session session, byte[] data)
+		{
+		    try (Arena arena = Arena.ofConfined())
+		    {
+		        MemorySegment input = arena.allocate(data.length);
+		        input.asByteBuffer().put(data);
+		        MemorySegment outLen = arena.allocate(Pkcs11Types.JAVA_CK_ULONG);
+		        nativeApi.digestEncryptUpdate(
+		            session.getSessionId(),
+		            input,
+		            data.length,
+		            MemorySegment.NULL,
+		            outLen
+		        );
+		        long len = Pkcs11Types.getULong(outLen, 0);
+		        MemorySegment output = arena.allocate(len);
+		        nativeApi.digestEncryptUpdate(
+		            session.getSessionId(),
+		            input,
+		            data.length,
+		            output,
+		            outLen
+		        );
+		        byte[] result = new byte[(int) len];
+		        output.asByteBuffer().get(result);
+		        return result;
+		    }
+		}		
+
+		
+		
+		@Override
+		public byte[] decryptDigestUpdate(Pkcs11Session session, byte[] encryptedData)
+		{
+			try (Arena arena = Arena.ofConfined())
+			{
+				MemorySegment input = arena.allocate(encryptedData.length);
+				input.asByteBuffer().put(encryptedData);
+
+				// First, query required output length
+				MemorySegment outLenSeg = arena.allocate(Pkcs11Types.JAVA_CK_ULONG);
+				nativeApi.decryptDigestUpdate(session.getSessionId(), input, encryptedData.length, MemorySegment.NULL,
+				    outLenSeg);
+				long outLen = Pkcs11Types.getULong(outLenSeg, 0);
+
+				// Allocate output buffer
+				MemorySegment output = arena.allocate(outLen);
+				nativeApi.decryptDigestUpdate(session.getSessionId(), input, encryptedData.length, output, outLenSeg);
+
+				byte[] result = new byte[(int) outLen];
+				output.asByteBuffer().get(result);
+				return result;
+			}
+		}
+
+		
+		@Override
+		public byte[] signEncryptUpdate(Pkcs11Session session, byte[] data)
+		{
+			try (Arena arena = Arena.ofConfined())
+			{
+				MemorySegment input = arena.allocate(data.length);
+				input.asByteBuffer().put(data);
+
+				// First, query required output length
+				MemorySegment outLenSeg = arena.allocate(Pkcs11Types.JAVA_CK_ULONG);
+				nativeApi.signEncryptUpdate(session.getSessionId(), input, data.length, MemorySegment.NULL, outLenSeg);
+				long outLen = Pkcs11Types.getULong(outLenSeg, 0);
+
+				// Allocate output buffer
+				MemorySegment output = arena.allocate(outLen);
+				nativeApi.signEncryptUpdate(session.getSessionId(), input, data.length, output, outLenSeg);
+
+				byte[] result = new byte[(int) outLen];
+				output.asByteBuffer().get(result);
+				return result;
+			}
+		}
+
+		
+		@Override
+		public byte[] decryptVerifyUpdate(Pkcs11Session session, byte[] encryptedData)
+		{
+			try (Arena arena = Arena.ofConfined())
+			{
+				MemorySegment input = arena.allocate(encryptedData.length);
+				input.asByteBuffer().put(encryptedData);
+
+				// Query required output length
+				MemorySegment outLenSeg = arena.allocate(Pkcs11Types.JAVA_CK_ULONG);
+				nativeApi.decryptVerifyUpdate(session.getSessionId(), input, encryptedData.length, MemorySegment.NULL,
+				    outLenSeg);
+				long outLen = Pkcs11Types.getULong(outLenSeg, 0);
+
+				// Allocate output buffer
+				MemorySegment output = arena.allocate(outLen);
+				nativeApi.decryptVerifyUpdate(session.getSessionId(), input, encryptedData.length, output, outLenSeg);
+
+				byte[] result = new byte[(int) outLen];
+				output.asByteBuffer().get(result);
+				return result;
+			}
+		}
+
+		// ============================================================
+		// Recover Operations
+		// ============================================================
+		
+		@Override
+		public void signRecoverInit(Pkcs11Session session, Pkcs11Key key, int mechanism)
+		{
+		    try (Arena arena = Arena.ofConfined())
+		    {
+		        // Allocate struct
+		        MemorySegment mechSeg = arena.allocate(CK_MECHANISM_LAYOUT.byteSize());
+
+		        // Set CK_MECHANISM.mechanism
+		        Pkcs11Types.setULong(mechSeg, 0, mechanism);
+
+		        // Set CK_MECHANISM.pParameter to NULL
+		        mechSeg.asSlice(8, MemoryLayout.sequenceLayout(1, ValueLayout.JAVA_BYTE).byteSize())
+		               .fill((byte) 0);
+
+		        // Set CK_MECHANISM.ulParameterLen = 0
+		        Pkcs11Types.setULong(mechSeg, 2, 0);
+
+		        nativeApi.signRecoverInit(session.getSessionId(), mechSeg, key.getKeyHandle());
+		    }
+		}		
+		
+		@Override
+		public void verifyRecoverInit(Pkcs11Session session, Pkcs11Key key, int mechanism)
+		{
+			try (Arena arena = Arena.ofConfined())
+			{
+				MemorySegment mechSeg = arena.allocate(CK_MECHANISM_LAYOUT.byteSize());
+				Pkcs11Types.setULong(mechSeg, 0, mechanism);
+				mechSeg.asSlice(8, MemoryLayout.sequenceLayout(1, ValueLayout.JAVA_BYTE).byteSize()).fill((byte) 0);
+				// Set ulParameterLen = 0
+				Pkcs11Types.setULong(mechSeg, 2, 0);
+				nativeApi.verifyRecoverInit(session.getSessionId(), mechSeg, key.getKeyHandle());
+			}
+		}
+		
+		@Override
+		public byte[] signRecover(Pkcs11Session session, byte[] data)
+		{
+			try (Arena arena = Arena.ofConfined())
+			{
+				// Input buffer
+				MemorySegment input = arena.allocate(data.length);
+				input.asByteBuffer().put(data);
+
+				// First, query required signature length
+				MemorySegment sigLenSeg = arena.allocate(Pkcs11Types.JAVA_CK_ULONG);
+				nativeApi.signRecover(session.getSessionId(), input, data.length, MemorySegment.NULL, sigLenSeg);
+
+				long sigLen = Pkcs11Types.getULong(sigLenSeg, 0);
+
+				// Allocate buffer for actual signature
+				MemorySegment signature = arena.allocate(sigLen);
+				nativeApi.signRecover(session.getSessionId(), input, data.length, signature, sigLenSeg);
+
+				// Copy to Java byte array
+				byte[] result = new byte[(int) sigLen];
+				signature.asByteBuffer().get(result);
+				return result;
+			}
+		}
+
+		
+		@Override
+		public byte[] verifyRecover(Pkcs11Session session, byte[] signature)
+		{
+			try (Arena arena = Arena.ofConfined())
+			{
+				// Input buffer (signature)
+				MemorySegment input = arena.allocate(signature.length);
+				input.asByteBuffer().put(signature);
+
+				// First, query required output length
+				MemorySegment outLenSeg = arena.allocate(Pkcs11Types.JAVA_CK_ULONG);
+				nativeApi.verifyRecover(session.getSessionId(), input, signature.length, MemorySegment.NULL, outLenSeg);
+
+				long outLen = Pkcs11Types.getULong(outLenSeg, 0);
+
+				// Allocate buffer for recovered data
+				MemorySegment output = arena.allocate(outLen);
+				nativeApi.verifyRecover(session.getSessionId(), input, signature.length, output, outLenSeg);
+
+				// Copy to Java byte array
+				byte[] result = new byte[(int) outLen];
+				output.asByteBuffer().get(result);
+				return result;
+			}
+		}		
+
+		// ============================================================
+		// Key Management
+		// ============================================================
+		
+		@Override
+		public Pkcs11Key deriveKey(Pkcs11Session session, Pkcs11Key baseKey, int mechanism, IPkcs11Attribute[] template)
+		{
+			try (Arena arena = Arena.ofConfined())
+			{
+				// Allocate mechanism memory and set fields directly
+				MemorySegment mechSeg = arena.allocate(CK_MECHANISM_LAYOUT.byteSize());
+				Pkcs11Types.setULong(mechSeg, 0, mechanism); // mechanism
+				// pParameter and ulParameterLen will be handled as NULL / 0 for now
+				MemorySegment templateSeg = Pkcs11AttributeFactory.toTemplate(arena, template);
+
+				// Allocate memory for output key handle
+				MemorySegment outKeySeg = arena.allocate(Pkcs11Types.JAVA_CK_ULONG);
+
+				// Call native deriveKey with NULL for pParameter and 0 for ulParameterLen
+				nativeApi.deriveKey(session.getSessionId(), mechSeg, baseKey.getKeyHandle(), templateSeg, outKeySeg);
+
+				long handle = Pkcs11Types.getULong(outKeySeg, 0);
+
+				return new Pkcs11Key(handle, baseKey.getAlgorithm(), baseKey.getLabel(), baseKey.getKeyId(),
+				    baseKey.getUsages())
+				{
+				};
+			}
+		}
+
+		// ============================================================
+		// Extended Login
+		// ============================================================
+
+		@Override
+		public void loginUser(Pkcs11Session session, UserType userType, byte[] pin, byte[] username)
+		{
+			try (Arena arena = Arena.ofConfined())
+			{
+				MemorySegment pinSeg = arena.allocate(pin.length);
+				pinSeg.asByteBuffer().put(pin);
+
+				MemorySegment userSeg = arena.allocate(username.length);
+				userSeg.asByteBuffer().put(username);
+
+				// Call native API; reserved parameter is set to NULL, flags to 0
+				nativeApi.loginUser(session.getSessionId(), userType.ordinal(), pinSeg, pin.length, userSeg, 0);
+			}
+		}
+		
+
+		// ============================================================
+		// Message Based API
+		// ============================================================
+		
+		@Override
+		public void messageEncryptInit(Pkcs11Session session, Pkcs11Key key, int mechanism)
+		{
+			try (Arena arena = Arena.ofConfined())
+			{
+				MemorySegment mechSeg = arena.allocate(CK_MECHANISM_LAYOUT.byteSize());
+				Pkcs11Types.setULong(mechSeg, 0, mechanism);
+				// Set pParameter to NULL and ulParameterLen to 0 (no parameters for now)
+				Pkcs11Types.setULong(mechSeg, 2 * Pkcs11Types.JAVA_CK_ULONG.byteSize(), 0);
+				nativeApi.messageEncryptInit(session.getSessionId(), mechSeg, key.getKeyHandle(), MemorySegment.NULL);
+			}
+		}
+
+		@Override
+		public byte[] encryptMessage(Pkcs11Session session, byte[] message)
+		{
+			try (Arena arena = Arena.ofConfined())
+			{
+				MemorySegment input = arena.allocate(message.length);
+				input.asByteBuffer().put(message);
+				MemorySegment outLen = arena.allocate(Pkcs11Types.JAVA_CK_ULONG);
+				MemorySegment output = arena.allocate(message.length);
+				nativeApi.encryptMessage(session.getSessionId(), input, message.length, output, outLen, 0, MemorySegment.NULL,
+				    MemorySegment.NULL);
+				byte[] result = new byte[(int) Pkcs11Types.getULong(outLen, 0)];
+				output.asByteBuffer().get(result);
+				return result;
+			}
+		}
+
+		@Override
+		public byte[] encryptMessageBegin(Pkcs11Session session, byte[] messagePart)
+		{
+			try (Arena arena = Arena.ofConfined())
+			{
+				MemorySegment input = arena.allocate(messagePart.length);
+				input.asByteBuffer().put(messagePart);
+				nativeApi.encryptMessageBegin(session.getSessionId(), input, messagePart.length, MemorySegment.NULL);
+				return messagePart; // adjust depending on native
+			}
+		}
+
+		@Override
+		public byte[] encryptMessageNext(Pkcs11Session session, byte[] messagePart)
+		{
+			try (Arena arena = Arena.ofConfined())
+			{
+				MemorySegment input = arena.allocate(messagePart.length);
+				input.asByteBuffer().put(messagePart);
+
+				long partLength = messagePart.length;
+				MemorySegment output = arena.allocate(partLength);
+				nativeApi.encryptMessageNext(session.getSessionId(), input, partLength, 
+				    output, partLength, // encryptedPartLength as long
+				    MemorySegment.NULL, // parameter
+				    MemorySegment.NULL, // lastEncryptedPart
+				    MemorySegment.NULL // lastEncryptedPartLength
+				);
+
+				// read output
+				byte[] result = new byte[(int) partLength]; // oder die tatsächliche Länge, falls bekannt
+				output.asByteBuffer().get(result);
+				return result;
+			}
+		}
+
+		
+		@Override
+		public void messageDecryptInit(Pkcs11Session session, Pkcs11Key key, int mechanism)
+		{
+			try (Arena arena = Arena.ofConfined())
+			{
+				MemorySegment mechSeg = arena.allocate(CK_MECHANISM_LAYOUT.byteSize());
+				Pkcs11Types.setULong(mechSeg, 0, mechanism);
+				// Set pParameter to NULL and ulParameterLen to 0 (no parameters for now)
+				Pkcs11Types.setULong(mechSeg, 2 * Pkcs11Types.JAVA_CK_ULONG.byteSize(), 0);
+				nativeApi.messageDecryptInit(session.getSessionId(), mechSeg, key.getKeyHandle(), MemorySegment.NULL);
+			}
+		}
+
+		@Override
+		public byte[] decryptMessage(Pkcs11Session session, byte[] encryptedMessage)
+		{
+			try (Arena arena = Arena.ofConfined())
+			{
+				MemorySegment input = arena.allocate(encryptedMessage.length);
+				input.asByteBuffer().put(encryptedMessage);
+				MemorySegment outLen = arena.allocate(Pkcs11Types.JAVA_CK_ULONG);
+				MemorySegment output = arena.allocate(encryptedMessage.length);
+				nativeApi.decryptMessage(session.getSessionId(), input, encryptedMessage.length, output,
+				    encryptedMessage.length, 0, MemorySegment.NULL, outLen);
+				byte[] result = new byte[(int) Pkcs11Types.getULong(outLen, 0)];
+				output.asByteBuffer().get(result);
+				return result;
+			}
+		}
+
+		@Override
+		public byte[] decryptMessageBegin(Pkcs11Session session, byte[] encryptedPart)
+		{
+			try (Arena arena = Arena.ofConfined())
+			{
+				MemorySegment input = arena.allocate(encryptedPart.length);
+				input.asByteBuffer().put(encryptedPart);
+				nativeApi.decryptMessageBegin(session.getSessionId(), input, encryptedPart.length, MemorySegment.NULL);
+				return encryptedPart;
+			}
+		}
+
+		@Override
+		public byte[] decryptMessageNext(Pkcs11Session session, byte[] encryptedPart)
+		{
+			try (Arena arena = Arena.ofConfined())
+			{
+				MemorySegment input = arena.allocate(encryptedPart.length);
+				input.asByteBuffer().put(encryptedPart);
+				MemorySegment outLen = arena.allocate(Pkcs11Types.JAVA_CK_ULONG);
+				MemorySegment output = arena.allocate(encryptedPart.length);
+				nativeApi.decryptMessageNext(session.getSessionId(), input, encryptedPart.length, output, encryptedPart.length,
+				    MemorySegment.NULL, MemorySegment.NULL, outLen);
+				byte[] result = new byte[(int) Pkcs11Types.getULong(outLen, 0)];
+				output.asByteBuffer().get(result);
+				return result;
+			}
+		}
+
+		
+		@Override
+		public void messageSignInit(Pkcs11Session session, Pkcs11Key key, int mechanism)
+		{
+			try (Arena arena = Arena.ofConfined())
+			{
+				// Allocate memory for CK_MECHANISM
+				MemorySegment mechSeg = arena.allocate(CK_MECHANISM_LAYOUT.byteSize());
+
+				// Set the mechanism type
+				Pkcs11Types.setULong(mechSeg, 0, mechanism);
+
+				// Set pParameter to NULL and ulParameterLen to 0 (no parameters for now)
+				Pkcs11Types.setULong(mechSeg, 2 * Pkcs11Types.JAVA_CK_ULONG.byteSize(), 0);
+
+				nativeApi.messageSignInit(session.getSessionId(), mechSeg, key.getKeyHandle(), MemorySegment.NULL);
+			}
+		}
+
+		@Override
+		public byte[] signMessage(Pkcs11Session session, byte[] message)
+		{
+			try (Arena arena = Arena.ofConfined())
+			{
+				MemorySegment input = arena.allocate(message.length);
+				input.asByteBuffer().put(message);
+				MemorySegment outLen = arena.allocate(Pkcs11Types.JAVA_CK_ULONG);
+				MemorySegment output = arena.allocate(message.length);
+				nativeApi.signMessage(session.getSessionId(), input, message.length, output, message.length, MemorySegment.NULL,
+				    MemorySegment.NULL, outLen);
+				byte[] result = new byte[(int) Pkcs11Types.getULong(outLen, 0)];
+				output.asByteBuffer().get(result);
+				return result;
+			}
+		}
+		
+
+		@Override
+		public byte[] signMessageBegin(Pkcs11Session session, byte[] messagePart)
+		{
+			try (Arena arena = Arena.ofConfined())
+			{
+				MemorySegment input = arena.allocate(messagePart.length);
+				input.asByteBuffer().put(messagePart);
+				nativeApi.signMessageBegin(session.getSessionId(), input, messagePart.length, MemorySegment.NULL);
+				return messagePart;
+			}
+		}
+
+
+		@Override
+		public byte[] signMessageNext(Pkcs11Session session, byte[] messagePart)
+		{
+			try (Arena arena = Arena.ofConfined())
+			{
+				MemorySegment input = arena.allocate(messagePart.length);
+				input.asByteBuffer().put(messagePart);
+
+				// First, query required signature length
+				MemorySegment sigLenSeg = arena.allocate(Pkcs11Types.JAVA_CK_ULONG);
+				nativeApi.signMessageNext(session.getSessionId(), input, messagePart.length, MemorySegment.NULL, sigLenSeg,
+				    MemorySegment.NULL, MemorySegment.NULL, MemorySegment.NULL);
+
+				long sigLen = Pkcs11Types.getULong(sigLenSeg, 0);
+
+				// Allocate buffer for actual signature
+				MemorySegment output = arena.allocate(sigLen);
+				nativeApi.signMessageNext(session.getSessionId(), input, messagePart.length, output, sigLenSeg,
+				    MemorySegment.NULL, MemorySegment.NULL, MemorySegment.NULL);
+
+				byte[] result = new byte[(int) sigLen];
+				output.asByteBuffer().get(result);
+				return result;
+			}
+		}
+	
+		@Override
+		public void messageVerifyInit(Pkcs11Session session, Pkcs11Key key, int mechanism)
+		{
+			try (Arena arena = Arena.ofConfined())
+			{
+				// Allocate memory for CK_MECHANISM
+				MemorySegment mechSeg = arena.allocate(CK_MECHANISM_LAYOUT.byteSize());
+
+				// Set the mechanism type
+				Pkcs11Types.setULong(mechSeg, 0, mechanism);
+
+				// Set pParameter to NULL and ulParameterLen to 0 (no parameters for now)
+				Pkcs11Types.setULong(mechSeg, 2 * Pkcs11Types.JAVA_CK_ULONG.byteSize(), 0);
+
+				nativeApi.messageVerifyInit(session.getSessionId(), mechSeg, key.getKeyHandle(), MemorySegment.NULL);
+			}
+		}
+
+		@Override
+		public void verifyMessage(Pkcs11Session session, byte[] message, byte[] signature)
+		{
+			try (Arena arena = Arena.ofConfined())
+			{
+				MemorySegment msgSeg = arena.allocate(message.length);
+				msgSeg.asByteBuffer().put(message);
+				MemorySegment sigSeg = arena.allocate(signature.length);
+				sigSeg.asByteBuffer().put(signature);
+				// assuming native returns success/failure as return value
+				nativeApi.verifyMessage(session.getSessionId(), msgSeg, message.length, sigSeg, signature.length,
+				    MemorySegment.NULL, MemorySegment.NULL, MemorySegment.NULL);
+			}
+		}
+
+		@Override
+		public void verifyMessageBegin(Pkcs11Session session, byte[] messagePart, byte[] signaturePart)
+		{
+			try (Arena arena = Arena.ofConfined())
+			{
+				MemorySegment msgSeg = arena.allocate(messagePart.length);
+				msgSeg.asByteBuffer().put(messagePart);
+
+				// parameter: im Native-Interface optional, hier NULL
+				MemorySegment parameter = MemorySegment.NULL;
+
+				nativeApi.verifyMessageBegin(session.getSessionId(), msgSeg, (long) messagePart.length, parameter);
+
+			}
+		}
+
+		@Override
+		public void verifyMessageNext(Pkcs11Session session, byte[] messagePart, byte[] signaturePart)
+		{
+			try (Arena arena = Arena.ofConfined())
+			{
+				MemorySegment msgSeg = arena.allocate(messagePart.length);
+				msgSeg.asByteBuffer().put(messagePart);
+
+				MemorySegment sigSeg = arena.allocate(signaturePart.length);
+				sigSeg.asByteBuffer().put(signaturePart);
+
+				MemorySegment sigLen = arena.allocate(Pkcs11Types.JAVA_CK_ULONG);
+				Pkcs11Types.setULong(sigLen, 0, signaturePart.length);
+
+				nativeApi.verifyMessageNext(session.getSessionId(), msgSeg, (long) messagePart.length, sigSeg, sigLen,
+				    MemorySegment.NULL, MemorySegment.NULL, MemorySegment.NULL);
+			}
+		}
+		
+	}	

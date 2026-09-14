@@ -14,26 +14,7 @@ You'll find an overview of the architecture in the architecture document.
 
 ## Limitations
 
-LibrePkcs11 supports most API calls from the PKCS11 standard. 
-
-Not supported functions are 
-
-- C_CopyObject
-- C_EncryptMessage
-- C_DecryptMessage
-- SignMessage
-- VerifyMessage
-- DigestKey
-- DeriveKey
-- GetOperationState
-- SetOperationState
-- WaitForSlotEvent
-- CloseAllSessions
-- GetFunctionStatus
-- CancelFunction
-- CopyObjectInit
-- DeriveKeyInit
-
+LibrePkcs11 supports all API calls from the PKCS11 V3.0 standard. 
 
 However even if a function is supported that does not mean that the API supports all of the features (mechanisms) of the Pkcs11 standard (see limitations of your HSM).
 

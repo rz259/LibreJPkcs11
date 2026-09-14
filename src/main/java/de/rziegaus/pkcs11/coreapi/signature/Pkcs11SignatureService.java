@@ -12,21 +12,19 @@ import de.rziegaus.pkcs11.utils.Pkcs11FFM_Helper;
 
 public class Pkcs11SignatureService implements IPkcs11SignatureService
 {
-  private Pkcs11Session session;
   private IPkcs11NativeApi nativeApi;
   private int              algorithm;
   
-	public Pkcs11SignatureService(Pkcs11Session session, 
+	public Pkcs11SignatureService( 
 			IPkcs11NativeApi nativeApi, 
 			int algorithm)
 	{
-		this.session = session;
 		this.nativeApi = nativeApi;
 		this.algorithm = algorithm;
 	}
 	
 	@Override
-	public void signInit(Pkcs11Key key)
+	public void signInit(Pkcs11Session session, Pkcs11Key key)
 	{
  	  long keyHandle = key.getKeyHandle();
 	 	long sessionHandle = session.getSessionId();
@@ -39,12 +37,12 @@ public class Pkcs11SignatureService implements IPkcs11SignatureService
 
 	
 	 @Override
-   public byte[] sign(byte[] data, Pkcs11Key key) 
+   public byte[] sign(Pkcs11Session session, byte[] data, Pkcs11Key key) 
 	 { 
 		 long sessionHandle = session.getSessionId();
 		 try (Arena arena = Arena.ofConfined()) 
 		 {
-		    signInit(key);
+		    signInit(session, key);
 
 		    // calculate and allocate necessary memory  
 		    MemorySegment dataBuffer = Pkcs11FFM_Helper.allocateArray(arena, data);
@@ -63,13 +61,13 @@ public class Pkcs11SignatureService implements IPkcs11SignatureService
 	 }
 
 	 @Override
-   public byte[] signDigest(byte[] data, Pkcs11Key key)
+   public byte[] signDigest(Pkcs11Session session, byte[] data, Pkcs11Key key)
    {
-  	 return sign(data, key);
+  	 return sign(session, data, key);
    }
 	 
 		@Override
-		public void signUpdate(byte[] data)
+		public void signUpdate(Pkcs11Session session, byte[] data)
 		{
       long sessionHandle = session.getSessionId();
 			try (Arena arena = Arena.ofConfined())
@@ -80,7 +78,7 @@ public class Pkcs11SignatureService implements IPkcs11SignatureService
 		}
 
 		@Override
-		public byte[] signFinal()
+		public byte[] signFinal(Pkcs11Session session)
 		{
       long sessionHandle = session.getSessionId();
 			try (Arena arena = Arena.ofConfined())
@@ -101,7 +99,7 @@ public class Pkcs11SignatureService implements IPkcs11SignatureService
 		}
 
 		@Override
-		public void verifyInit(Pkcs11Key key)
+		public void verifyInit(Pkcs11Session session, Pkcs11Key key)
 		{
 			long sessionHandle = session.getSessionId();
 			long keyHandle = key.getKeyHandle();
@@ -113,13 +111,13 @@ public class Pkcs11SignatureService implements IPkcs11SignatureService
 		}
 		
    @Override
-   public boolean verify(byte[] data, byte[] signature, Pkcs11Key key) 
+   public boolean verify(Pkcs11Session session, byte[] data, byte[] signature, Pkcs11Key key) 
    {
 		 long sessionHandle = session.getSessionId();
 		 try (Arena arena = Arena.ofConfined()) 
 		 {
 			  // first call VerifyInit
-		    verifyInit(key);
+		    verifyInit(session, key);
 
 		    // then call verify
 		    MemorySegment dataBuffer = Pkcs11FFM_Helper.allocateArray(arena, data);
@@ -139,14 +137,14 @@ public class Pkcs11SignatureService implements IPkcs11SignatureService
 
 
 	 @Override
-   public boolean verifyDigest(byte[] data,  byte[] signature, Pkcs11Key key)
+   public boolean verifyDigest(Pkcs11Session session, byte[] data,  byte[] signature, Pkcs11Key key)
    {
-  	 return verify(data, signature, key);
+  	 return verify(session, data, signature, key);
    }
 
 
 	@Override
-	public void verifyUpdate(byte[] data)
+	public void verifyUpdate(Pkcs11Session session, byte[] data)
 	{
     long sessionHandle = session.getSessionId();
 		try (Arena arena = Arena.ofConfined())
@@ -157,7 +155,7 @@ public class Pkcs11SignatureService implements IPkcs11SignatureService
 	}
 
 	@Override
-	public boolean verifyFinal(byte[] signature)
+	public boolean verifyFinal(Pkcs11Session session, byte[] signature)
 	{
     long sessionHandle = session.getSessionId();
 		try (Arena arena = Arena.ofConfined())

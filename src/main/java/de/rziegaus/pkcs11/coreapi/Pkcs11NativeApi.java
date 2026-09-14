@@ -1,6 +1,10 @@
 package de.rziegaus.pkcs11.coreapi;
 
+import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.*;
+
 import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_CLOSESESSION;
+import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_CLOSEALLSESSIONS;
+import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_COPYOBJECT;
 import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_CREATE_OBJECT;
 import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_DECRYPT;
 import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_DECRYPTFINAL;
@@ -133,6 +137,15 @@ class Pkcs11NativeApi implements IPkcs11NativeApi
 		checkReturnCode(methodName, rv);
 	}
 
+	@Override
+	public void closeAllSessions(long slotId)
+	{
+		String methodName = C_CLOSEALLSESSIONS;
+		
+		long rv = (long) invoke(methodName, slotId);
+		checkReturnCode(methodName, rv);
+	}
+	
 
 	@Override
 	public void login(long sessionId, long userType, byte [] pin) 
@@ -446,6 +459,19 @@ class Pkcs11NativeApi implements IPkcs11NativeApi
 
 	
 	@Override
+	public void setAttributeValue(long sessionId, long objectHandle, MemorySegment template, long count)
+	{
+		String methodName = C_SETATTRIBUTEVALUE;
+				
+	    long rv = (long) invoke(methodName, 
+	        sessionId,
+	        objectHandle,
+	        template,
+	        count);
+			checkReturnCode(methodName, rv);
+	}	
+	
+	@Override
 	public void wrapKey(long sessionId, MemorySegment mechanism, long wrappingKey, long key, MemorySegment wrappedKey,
 	    MemorySegment wrappedKeyLength)
 	{
@@ -597,6 +623,344 @@ class Pkcs11NativeApi implements IPkcs11NativeApi
 		checkReturnCode(methodName, rv);
 	}
 
+	@Override
+	public void copyObject(long sessionId, long hObject, MemorySegment pTemplate, long ulCount, MemorySegment hpNewObject)
+	{
+		String methodName = C_COPYOBJECT;
+		
+		long rv = (long) invoke(methodName, sessionId, hObject, pTemplate, ulCount, hpNewObject);
+		checkReturnCode(methodName, rv);
+	}
+	
+	
+	// NEW
+	
+	@Override
+	public void digestKey(long sessionId, long hKey)
+	{
+	    String methodName = C_DIGESTKEY;
+	    
+	    long rv = (long) invoke(methodName, sessionId, hKey);
+	    checkReturnCode(methodName, rv);
+	}
+
+	@Override
+	public void deriveKey(long sessionId, MemorySegment mechanism, long hBaseKey, MemorySegment template, MemorySegment hDerivedKey)
+	{
+	    String methodName = C_DERIVEKEY;
+	    
+	    long rv = (long) invoke(methodName, sessionId, mechanism, hBaseKey, template, hDerivedKey);
+	    checkReturnCode(methodName, rv);
+	}
+
+	@Override
+	public void signRecoverInit(long sessionId, MemorySegment mechanism, long hKey)
+	{
+	    String methodName = C_SIGNRECOVERINIT;
+	    
+	    long rv = (long) invoke(methodName, sessionId, mechanism, hKey);
+	    checkReturnCode(methodName, rv);
+	}
+
+	@Override
+	public void signRecover(long sessionId, MemorySegment data, long dataLength, MemorySegment signature, MemorySegment signatureLength)
+	{
+	    String methodName = C_SIGNRECOVER;
+	    
+	    long rv = (long) invoke(methodName, sessionId, data, dataLength, signature, signatureLength);
+	    checkReturnCode(methodName, rv);
+	}
+
+	@Override
+	public void verifyRecoverInit(long sessionId, MemorySegment mechanism, long hKey)
+	{
+	    String methodName = C_VERIFYRECOVERINIT;
+	    
+	    long rv = (long) invoke(methodName, sessionId, mechanism, hKey);
+	    checkReturnCode(methodName, rv);
+	}
+
+	@Override
+	public void verifyRecover(long sessionId, MemorySegment signature, long signatureLength, MemorySegment data, MemorySegment dataLength)
+	{
+	    String methodName = C_VERIFYRECOVER;
+	    
+	    long rv = (long) invoke(methodName, sessionId, signature, signatureLength, data, dataLength);
+	    checkReturnCode(methodName, rv);
+	}
+	
+
+	@Override
+	public void digestEncryptUpdate(long sessionId, MemorySegment part, long partLength, MemorySegment encryptedPart, MemorySegment encryptedPartLength)
+	{
+	    String methodName = C_DIGESTENCRYPTUPDATE;
+	    
+	    long rv = (long) invoke(methodName, sessionId, part, partLength, encryptedPart, encryptedPartLength);
+	    checkReturnCode(methodName, rv);
+	}
+
+	@Override
+	public void decryptDigestUpdate(long sessionId, MemorySegment encryptedPart, long encryptedPartLength, MemorySegment part, MemorySegment partLength)
+	{
+	    String methodName = C_DECRYPTDIGESTUPDATE;
+	    
+	    long rv = (long) invoke(methodName, sessionId, encryptedPart, encryptedPartLength, part, partLength);
+	    checkReturnCode(methodName, rv);
+	}
+
+	@Override
+	public void signEncryptUpdate(long sessionId, MemorySegment part, long partLength, MemorySegment encryptedPart, MemorySegment encryptedPartLength)
+	{
+	    String methodName = C_SIGNENCRYPTUPDATE;
+	    
+	    long rv = (long) invoke(methodName, sessionId, part, partLength, encryptedPart, encryptedPartLength);
+	    checkReturnCode(methodName, rv);
+	}
+
+	@Override
+	public void decryptVerifyUpdate(long sessionId, MemorySegment encryptedPart, long encryptedPartLength, MemorySegment part, MemorySegment partLength)
+	{
+	    String methodName = C_DECRYPTVERIFYUPDATE;
+	    
+	    long rv = (long) invoke(methodName, sessionId, encryptedPart, encryptedPartLength, part, partLength);
+	    checkReturnCode(methodName, rv);
+	}
+	
+	@Override
+	public void messageEncryptInit(long sessionId, MemorySegment mechanism, long hKey, MemorySegment parameter)
+	{
+	    String methodName = C_MESSAGEENCRYPTINIT;
+	    
+	    long rv = (long) invoke(methodName, sessionId, mechanism, hKey, parameter);
+	    checkReturnCode(methodName, rv);
+	}
+
+	@Override
+	public void encryptMessage(long sessionId, MemorySegment message, long messageLength, MemorySegment encryptedMessage, MemorySegment encryptedMessageLength, long flags, MemorySegment lastEncryptedPart, MemorySegment lastEncryptedPartLength)
+	{
+	    String methodName = C_ENCRYPTMESSAGE;
+	    
+	    long rv = (long) invoke(methodName, sessionId, message, messageLength, encryptedMessage, encryptedMessageLength, flags, lastEncryptedPart, lastEncryptedPartLength);
+	    checkReturnCode(methodName, rv);
+	}
+
+	@Override
+	public void encryptMessageBegin(long sessionId, MemorySegment message, long messageLength, MemorySegment parameter)
+	{
+	    String methodName = C_ENCRYPTMESSAGEBEGIN;
+	    
+	    long rv = (long) invoke(methodName, sessionId, message, messageLength, parameter);
+	    checkReturnCode(methodName, rv);
+	}
+
+	@Override
+	public void encryptMessageNext(long sessionId, MemorySegment part, long partLength, MemorySegment encryptedPart, long encryptedPartLength, MemorySegment parameter, MemorySegment lastEncryptedPart, MemorySegment lastEncryptedPartLength)
+	{
+	    String methodName = C_ENCRYPTMESSAGENEXT;
+	    
+	    long rv = (long) invoke(methodName, sessionId, part, partLength, encryptedPart, encryptedPartLength, parameter, lastEncryptedPart, lastEncryptedPartLength);
+	    checkReturnCode(methodName, rv);
+	}
+
+	@Override
+	public void messageDecryptInit(long sessionId, MemorySegment mechanism, long hKey, MemorySegment parameter)
+	{
+	    String methodName = C_MESSAGEDECRYPTINIT;
+	    
+	    long rv = (long) invoke(methodName, sessionId, mechanism, hKey, parameter);
+	    checkReturnCode(methodName, rv);
+	}
+
+	@Override
+	public void decryptMessage(long sessionId, MemorySegment encryptedMessage, long encryptedMessageLength, MemorySegment message, long messageLength, long flags, MemorySegment lastPart, MemorySegment lastPartLength)
+	{
+	    String methodName = C_DECRYPTMESSAGE;
+	    
+	    long rv = (long) invoke(methodName, sessionId, encryptedMessage, encryptedMessageLength, message, messageLength, flags, lastPart, lastPartLength);
+	    checkReturnCode(methodName, rv);
+	}
+
+	@Override
+	public void decryptMessageBegin(long sessionId, MemorySegment encryptedMessage, long encryptedMessageLength, MemorySegment parameter)
+	{
+	    String methodName = C_DECRYPTMESSAGEBEGIN;
+	    
+	    long rv = (long) invoke(methodName, sessionId, encryptedMessage, encryptedMessageLength, parameter);
+	    checkReturnCode(methodName, rv);
+	}
+
+	@Override
+	public void decryptMessageNext(long sessionId, MemorySegment encryptedPart, long encryptedPartLength, MemorySegment part, long partLength, MemorySegment parameter, MemorySegment lastPart, MemorySegment lastPartLength)
+	{
+	    String methodName = C_DECRYPTMESSAGENEXT;
+	    
+	    long rv = (long) invoke(methodName, sessionId, encryptedPart, encryptedPartLength, part, partLength, parameter, lastPart, lastPartLength);
+	    checkReturnCode(methodName, rv);
+	}
+	
+	@Override
+	public void messageSignInit(long sessionId, MemorySegment mechanism, long hKey, MemorySegment parameter)
+	{
+	    String methodName = C_MESSAGESIGNINIT;
+	    
+	    long rv = (long) invoke(methodName, sessionId, mechanism, hKey, parameter);
+	    checkReturnCode(methodName, rv);
+	}
+
+	@Override
+	public void signMessage(long sessionId, MemorySegment message, long messageLength, MemorySegment signature, long signatureLength, MemorySegment parameter, MemorySegment lastSignaturePart, MemorySegment lastSignaturePartLength)
+	{
+	    String methodName = C_SIGNMESSAGE;
+	    
+	    long rv = (long) invoke(methodName, sessionId, message, messageLength, signature, signatureLength, parameter, lastSignaturePart, lastSignaturePartLength);
+	    checkReturnCode(methodName, rv);
+	}
+
+	@Override
+	public void signMessageBegin(long sessionId, MemorySegment message, long messageLength, MemorySegment parameter)
+	{
+	    String methodName = C_SIGNMESSAGEBEGIN;
+	    
+	    long rv = (long) invoke(methodName, sessionId, message, messageLength, parameter);
+	    checkReturnCode(methodName, rv);
+	}
+
+	@Override
+	public void signMessageNext(long sessionId, MemorySegment part, long partLength, MemorySegment signaturePart, MemorySegment signaturePartLength, MemorySegment parameter, MemorySegment lastSignaturePart, MemorySegment lastSignaturePartLength)
+	{
+	    String methodName = C_SIGNMESSAGENEXT;
+	    
+	    long rv = (long) invoke(methodName, sessionId, part, partLength, signaturePart, signaturePartLength, parameter, lastSignaturePart, lastSignaturePartLength);
+	    checkReturnCode(methodName, rv);
+	}
+
+	@Override
+	public void messageVerifyInit(long sessionId, MemorySegment mechanism, long hKey, MemorySegment parameter)
+	{
+	    String methodName = C_MESSAGEVERIFYINIT;
+	    
+	    long rv = (long) invoke(methodName, sessionId, mechanism, hKey, parameter);
+	    checkReturnCode(methodName, rv);
+	}
+
+	@Override
+	public void verifyMessage(long sessionId, MemorySegment message, long messageLength, MemorySegment signature, long signatureLength, MemorySegment parameter, MemorySegment lastPart, MemorySegment lastPartLength)
+	{
+	    String methodName = C_VERIFYMESSAGE;
+	    
+	    long rv = (long) invoke(methodName, sessionId, message, messageLength, signature, signatureLength, parameter, lastPart, lastPartLength);
+	    checkReturnCode(methodName, rv);
+	}
+
+	@Override
+	public void verifyMessageBegin(long sessionId, MemorySegment message, long messageLength, MemorySegment parameter)
+	{
+	    String methodName = C_VERIFYMESSAGEBEGIN;
+	    
+	    long rv = (long) invoke(methodName, sessionId, message, messageLength, parameter);
+	    checkReturnCode(methodName, rv);
+	}
+
+	@Override
+	public void verifyMessageNext(long sessionId, MemorySegment part, long partLength, MemorySegment signaturePart, MemorySegment signaturePartLength, MemorySegment parameter, MemorySegment lastSignaturePart, MemorySegment lastSignaturePartLength)
+	{
+	    String methodName = C_VERIFYMESSAGENEXT;
+	    
+	    long rv = (long) invoke(methodName, sessionId, part, partLength, signaturePart, signaturePartLength, parameter, lastSignaturePart, lastSignaturePartLength);
+	    checkReturnCode(methodName, rv);
+	}
+	
+	
+	@Override
+	public void getFunctionList(MemorySegment functionList)
+	{
+	    String methodName = C_GETFUNCTIONLIST;
+	    
+	    long rv = (long) invoke(methodName, functionList);
+	    checkReturnCode(methodName, rv);
+	}
+
+	@Override
+	public void getSessionInfo(long sessionId, MemorySegment sessionInfo)
+	{
+	    String methodName = C_GETSESSIONINFO;
+	    
+	    long rv = (long) invoke(methodName, sessionId, sessionInfo);
+	    checkReturnCode(methodName, rv);
+	}
+
+	@Override
+	public void getOperationState(long sessionId, MemorySegment operationState, MemorySegment operationStateLen)
+	{
+	    String methodName = C_GETOPERATIONSTATE;
+	    
+	    long rv = (long) invoke(methodName, sessionId, operationState, operationStateLen);
+	    checkReturnCode(methodName, rv);
+	}
+
+	@Override
+	public void setOperationState(long sessionId, MemorySegment operationState, long operationStateLen, long hEncryptionKey, long hAuthenticationKey)
+	{
+	    String methodName = C_SETOPERATIONSTATE;
+	    
+	    long rv = (long) invoke(methodName, sessionId, operationState, operationStateLen, hEncryptionKey, hAuthenticationKey);
+	    checkReturnCode(methodName, rv);
+	}
+
+	@Override
+	public void getFunctionStatus(long sessionId)
+	{
+	    String methodName = C_GETFUNCTIONSTATUS;
+	    
+	    long rv = (long) invoke(methodName, sessionId);
+	    checkReturnCode(methodName, rv);
+	}
+
+	@Override
+	public void cancelFunction(long sessionId)
+	{
+	    String methodName = C_CANCELFUNCTION;
+	    
+	    long rv = (long) invoke(methodName, sessionId);
+	    checkReturnCode(methodName, rv);
+	}
+
+	@Override
+	public void waitForSlotEvent(long flags, MemorySegment slotId, MemorySegment reserved)
+	{
+	    String methodName = C_WAITFORSLOTEVENT;
+	    
+	    long rv = (long) invoke(methodName, flags, slotId, reserved);
+	    checkReturnCode(methodName, rv);
+	}
+
+	@Override
+	public void loginUser(long sessionId, long userType, MemorySegment pin, long pinLength, MemorySegment reserved, long flags)
+	{
+	    String methodName = C_LOGINUSER;
+	    
+	    long rv = (long) invoke(methodName, sessionId, userType, pin, pinLength, reserved, flags);
+	    checkReturnCode(methodName, rv);
+	}
+
+
+	@Override
+	public void sessionCancel(long sessionId, long flags)
+	{
+	    String methodName = C_SESSIONCANCEL;
+	    
+	    long rv = (long) invoke(methodName, sessionId, flags);
+	    checkReturnCode(methodName, rv);
+	}
+
+	@Override
+	public void getObjectSize(long sessionId, long objectHandle, MemorySegment objectSize)
+	{
+	    String methodName = C_GETOBJECTSIZE;
+	    
+	    long rv = (long) invoke(methodName, sessionId, objectHandle, objectSize);
+	    checkReturnCode(methodName, rv);
+	}
 	
 	
 	private boolean isIgnorableError(Pkcs11ReturnCode rc)

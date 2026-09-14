@@ -60,4 +60,47 @@ public class Pkcs11FunctionNames
   
   public static final String C_SEEDRANDOM            = "C_SeedRandom";
   public static final String C_GENERATERANDOM        = "C_GenerateRandom";
+  
+  
+  // new 
+  public static final String C_COPYOBJECT            = "C_CopyObject";
+  public static final String C_CLOSEALLSESSIONS      = "C_CloseAllSessions";
+  
+  public static final String C_GETFUNCTIONLIST        = "C_GetFunctionList";
+  public static final String C_GETSESSIONINFO         = "C_GetSessionInfo";
+  public static final String C_GETOPERATIONSTATE      = "C_GetOperationState";
+  public static final String C_SETOPERATIONSTATE      = "C_SetOperationState";
+  public static final String C_GETOBJECTSIZE          = "C_GetObjectSize";
+  public static final String C_GETFUNCTIONSTATUS      = "C_GetFunctionStatus";
+  public static final String C_CANCELFUNCTION         = "C_CancelFunction";
+  public static final String C_WAITFORSLOTEVENT       = "C_WaitForSlotEvent";
+  public static final String C_DIGESTKEY              = "C_DigestKey";
+  public static final String C_SIGNRECOVERINIT        = "C_SignRecoverInit";
+  public static final String C_SIGNRECOVER            = "C_SignRecover";
+  public static final String C_VERIFYRECOVERINIT      = "C_VerifyRecoverInit";
+  public static final String C_VERIFYRECOVER          = "C_VerifyRecover";
+  public static final String C_DIGESTENCRYPTUPDATE    = "C_DigestEncryptUpdate";
+  public static final String C_DECRYPTDIGESTUPDATE    = "C_DecryptDigestUpdate";
+  public static final String C_SIGNENCRYPTUPDATE      = "C_SignEncryptUpdate";
+  public static final String C_DECRYPTVERIFYUPDATE    = "C_DecryptVerifyUpdate";
+  public static final String C_DERIVEKEY              = "C_DeriveKey";
+  public static final String C_LOGINUSER              = "C_LoginUser";
+  public static final String C_SESSIONCANCEL          = "C_SessionCancel";
+  public static final String C_MESSAGEENCRYPTINIT     = "C_MessageEncryptInit";
+  public static final String C_ENCRYPTMESSAGE         = "C_EncryptMessage";
+  public static final String C_ENCRYPTMESSAGEBEGIN    = "C_EncryptMessageBegin";
+  public static final String C_ENCRYPTMESSAGENEXT     = "C_EncryptMessageNext";
+  public static final String C_MESSAGEDECRYPTINIT     = "C_MessageDecryptInit";
+  public static final String C_DECRYPTMESSAGE         = "C_DecryptMessage";
+  public static final String C_DECRYPTMESSAGEBEGIN    = "C_DecryptMessageBegin";
+  public static final String C_DECRYPTMESSAGENEXT     = "C_DecryptMessageNext";
+  public static final String C_MESSAGESIGNINIT        = "C_MessageSignInit";
+  public static final String C_SIGNMESSAGE            = "C_SignMessage";
+  public static final String C_SIGNMESSAGEBEGIN       = "C_SignMessageBegin";
+  public static final String C_SIGNMESSAGENEXT        = "C_SignMessageNext";
+  public static final String C_MESSAGEVERIFYINIT      = "C_MessageVerifyInit";
+  public static final String C_VERIFYMESSAGE          = "C_VerifyMessage";
+  public static final String C_VERIFYMESSAGEBEGIN     = "C_VerifyMessageBegin";
+  public static final String C_VERIFYMESSAGENEXT      = "C_VerifyMessageNext";
+  
 }

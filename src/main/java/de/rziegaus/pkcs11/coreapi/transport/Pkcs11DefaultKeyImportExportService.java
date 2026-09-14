@@ -54,16 +54,14 @@ public class Pkcs11DefaultKeyImportExportService implements Pkcs11KeyImportExpor
 {
 
 	private final IPkcs11NativeApi nativeApi;
-	private final Pkcs11Session session; 
 
-	public Pkcs11DefaultKeyImportExportService(Pkcs11Session session, IPkcs11NativeApi nativeApi)
+	public Pkcs11DefaultKeyImportExportService(IPkcs11NativeApi nativeApi)
 	{
 		this.nativeApi = Objects.requireNonNull(nativeApi, "nativeApi");
-		this.session = Objects.requireNonNull(session);
 	}
 
 	@Override
-	public byte[] exportWrappedKey(Pkcs11Key keyToExport, Pkcs11KeyExportOptions options)
+	public byte[] exportWrappedKey(Pkcs11Session session, Pkcs11Key keyToExport, Pkcs11KeyExportOptions options)
 	{
 		Objects.requireNonNull(keyToExport, "keyToExport");
 		Objects.requireNonNull(options, "options");
@@ -90,7 +88,7 @@ public class Pkcs11DefaultKeyImportExportService implements Pkcs11KeyImportExpor
 	}
 
 	@Override
-	public long importWrappedKey(byte[] wrappedKey, Pkcs11AesKeyImportSpec importSpec)
+	public long importWrappedKey(Pkcs11Session session, byte[] wrappedKey, Pkcs11AesKeyImportSpec importSpec)
 	{
 		Objects.requireNonNull(wrappedKey, "wrappedKey");
 		Objects.requireNonNull(importSpec, "importSpec");
@@ -222,13 +220,13 @@ public class Pkcs11DefaultKeyImportExportService implements Pkcs11KeyImportExpor
 	}
 
 	@Override
-	public void exportWrappedKeyToFile(Pkcs11Key key, Pkcs11KeyExportOptions options, Path outFile, OpenOption... openOptions)
+	public void exportWrappedKeyToFile(Pkcs11Session session, Pkcs11Key key, Pkcs11KeyExportOptions options, Path outFile, OpenOption... openOptions)
 	{
 		Objects.requireNonNull(key, "key");
 		
     try
     {
-      byte [] keyBytes = exportWrappedKey(key, options);
+      byte [] keyBytes = exportWrappedKey(session, key, options);
     	saveToFile(keyBytes, outFile, openOptions);
     }
     catch (IOException e)
@@ -238,12 +236,12 @@ public class Pkcs11DefaultKeyImportExportService implements Pkcs11KeyImportExpor
 	}
 
 	@Override
-	public long importWrappedKeyFromFile(Pkcs11AesKeyImportSpec importSpec, Path inFile)
+	public long importWrappedKeyFromFile(Pkcs11Session session, Pkcs11AesKeyImportSpec importSpec, Path inFile)
 	{
 		try
 		{
       byte [] keyBytes = readFromFile(inFile);
-      return importWrappedKey(keyBytes, importSpec);
+      return importWrappedKey(session, keyBytes, importSpec);
 		}
 		catch (IOException e)
 		{
@@ -260,7 +258,7 @@ public class Pkcs11DefaultKeyImportExportService implements Pkcs11KeyImportExpor
 	    return (b.length > 1 && b[0] == 0x00) ? java.util.Arrays.copyOfRange(b, 1, b.length) : b;
 	}
 
-	public void importRsaPublicKey(RSAPublicKey rsaPub, String label, byte[] id)
+	public void importRsaPublicKey(Pkcs11Session session, RSAPublicKey rsaPub, String label, byte[] id)
 	{
 		try (Arena arena = Arena.ofConfined())
 		{
@@ -296,7 +294,7 @@ public class Pkcs11DefaultKeyImportExportService implements Pkcs11KeyImportExpor
 	}
 	
 	
-	public void importAesUnwrappingKey(byte[] rawAesKey, String label, byte[] id)
+	public void importAesUnwrappingKey(Pkcs11Session session, byte[] rawAesKey, String label, byte[] id)
 	{
 		try (Arena arena = Arena.ofConfined())
 		{

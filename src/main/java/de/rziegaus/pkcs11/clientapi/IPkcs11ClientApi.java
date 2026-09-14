@@ -2,6 +2,7 @@ package de.rziegaus.pkcs11.clientapi;
 
 import java.util.List;
 
+import de.rziegaus.pkcs11.common.Pkcs11ConnectConfig;
 import de.rziegaus.pkcs11.common.Pkcs11SignatureAlgorithm;
 import de.rziegaus.pkcs11.coreapi.IPkcs11CoreApi;
 import de.rziegaus.pkcs11.coreapi.Pkcs11Info;
@@ -9,8 +10,8 @@ import de.rziegaus.pkcs11.coreapi.Pkcs11MechanismInfo;
 import de.rziegaus.pkcs11.coreapi.Pkcs11Session;
 import de.rziegaus.pkcs11.coreapi.Pkcs11Slot;
 import de.rziegaus.pkcs11.coreapi.Pkcs11TokenInfo;
-import de.rziegaus.pkcs11.coreapi.digest.Pkcs11DigestProvider;
 import de.rziegaus.pkcs11.coreapi.digest.Pkcs11DigestAlgorithm;
+import de.rziegaus.pkcs11.coreapi.digest.Pkcs11DigestProvider;
 import de.rziegaus.pkcs11.coreapi.encryption.IPkcs11EncryptionService;
 import de.rziegaus.pkcs11.coreapi.encryption.Pkcs11AesParams;
 import de.rziegaus.pkcs11.coreapi.encryption.Pkcs11CipherResult;
@@ -26,12 +27,9 @@ import de.rziegaus.pkcs11.key.Pkcs11SecretKey;
 
 public interface IPkcs11ClientApi
 {
-	/**
-	 * @return returns the current session
-	 */
 	
-	public Pkcs11Session getSession();
 	
+	public Pkcs11Session openSession(Pkcs11ConnectConfig config);
 	/**
 	 * @return returns an instance to the current IPkcs11CoreApi
 	 */
@@ -47,7 +45,7 @@ public interface IPkcs11ClientApi
 	 * @return returns the signature as a byte array
 	 */
 
-	public byte[] sign(byte[] data, Pkcs11PrivateKey key, 
+	public byte[] sign(Pkcs11Session session, byte[] data, Pkcs11PrivateKey key, 
 			Pkcs11SignatureAlgorithm algorithm,
 			Pkcs11DigestAlgorithm digestAlgorithm);
 	
@@ -59,7 +57,7 @@ public interface IPkcs11ClientApi
 	 * @return returns the signature as a byte array
 	 */
 	
-	public byte[] sign(byte[] preHashedData, Pkcs11PrivateKey key, Pkcs11SignatureAlgorithm algorithm);
+	public byte[] sign(Pkcs11Session session, byte[] preHashedData, Pkcs11PrivateKey key, Pkcs11SignatureAlgorithm algorithm);
 	
 	/**
 	 * signs a message, so the developer must not hash the original - instead the method itself is reponsible for hashing
@@ -70,7 +68,7 @@ public interface IPkcs11ClientApi
 	 * @return returns the signature as a byte array
 	 */
 	
-	public byte[] signWithDigest(byte[] message, Pkcs11PrivateKey key, Pkcs11SignatureAlgorithm algorithm, Pkcs11DigestAlgorithm digestAlgorithm);
+	public byte[] signWithDigest(Pkcs11Session session, byte[] message, Pkcs11PrivateKey key, Pkcs11SignatureAlgorithm algorithm, Pkcs11DigestAlgorithm digestAlgorithm);
 	
 	/**
 	 * signs a message, so the developer must not hash the original - instead the method itself is reponsible for hashing. The developer can pass in a DigestProvider to use for hashing
@@ -83,7 +81,7 @@ public interface IPkcs11ClientApi
 	 * @return returns the signature as a byte array
 	 */
 		
-	public byte[] signWithDigest(byte[] message, Pkcs11PrivateKey key, Pkcs11SignatureAlgorithm algorithm, Pkcs11DigestAlgorithm digestAlgorithm, Pkcs11DigestProvider digestProvider);
+	public byte[] signWithDigest(Pkcs11Session session, byte[] message, Pkcs11PrivateKey key, Pkcs11SignatureAlgorithm algorithm, Pkcs11DigestAlgorithm digestAlgorithm, Pkcs11DigestProvider digestProvider);
 
 	/**
 	 * verifies the signature of a unhashed (raw) byte array, so the developer must encure that it's not prehashed 
@@ -96,7 +94,7 @@ public interface IPkcs11ClientApi
 	 */
 	
 	
-	public boolean verify(byte[] data, byte[] signature, Pkcs11PublicKey key, Pkcs11SignatureAlgorithm algorithm, Pkcs11DigestAlgorithm digestAlgorithm);
+	public boolean verify(Pkcs11Session session, byte[] data, byte[] signature, Pkcs11PublicKey key, Pkcs11SignatureAlgorithm algorithm, Pkcs11DigestAlgorithm digestAlgorithm);
 	
 	/**
 	 * verifies the signature of a prehashed byte array, so the developer is responsible for hashing the original data 
@@ -107,7 +105,7 @@ public interface IPkcs11ClientApi
 	 * @return returns true/false if the signature could be verified successfully
 	 */
 
-	public boolean verify(byte[] preHashedData, byte[] signature, Pkcs11PublicKey key, Pkcs11SignatureAlgorithm algorithm);
+	public boolean verify(Pkcs11Session session, byte[] preHashedData, byte[] signature, Pkcs11PublicKey key, Pkcs11SignatureAlgorithm algorithm);
 	
 	
 	/**
@@ -120,7 +118,7 @@ public interface IPkcs11ClientApi
 	 * @return returns true/false if the signature could be verified successfully
 	 */
 	
-	public boolean verifyWithDigest(byte[] message, byte signature[], Pkcs11PublicKey key, Pkcs11SignatureAlgorithm algorithm, Pkcs11DigestAlgorithm digestAlgorithm);
+	public boolean verifyWithDigest(Pkcs11Session session, byte[] message, byte signature[], Pkcs11PublicKey key, Pkcs11SignatureAlgorithm algorithm, Pkcs11DigestAlgorithm digestAlgorithm);
 	
 	/**
 	 * verifies the signature of a message  
@@ -133,7 +131,7 @@ public interface IPkcs11ClientApi
 	 * @return returns true/false if the signature could be verified successfully
 	 */
 	
-	public boolean verifyWithDigest(byte[] message, byte signature[], Pkcs11PublicKey key, Pkcs11SignatureAlgorithm algorithm, Pkcs11DigestAlgorithm digestAlgorithm, Pkcs11DigestProvider digestProvider);
+	public boolean verifyWithDigest(Pkcs11Session session, byte[] message, byte signature[], Pkcs11PublicKey key, Pkcs11SignatureAlgorithm algorithm, Pkcs11DigestAlgorithm digestAlgorithm, Pkcs11DigestProvider digestProvider);
 	
 	
 	/**
@@ -152,7 +150,7 @@ public interface IPkcs11ClientApi
 	 * @param hashAlgorithm   hash algorithm to use
 	 * @return                digest (ASN.1-encoded) or null if algorithm is not available
 	 */
-	public byte[] createDigestInfo(byte[] digest, String hashAlgorithm);
+	public byte[] createDigestInfo(Pkcs11Session session, byte[] digest, String hashAlgorithm);
 	
 	
 	/**
@@ -162,17 +160,18 @@ public interface IPkcs11ClientApi
 	 * @param params				contains the parameters to use for the encryption
 	 * @return              Cipher result (including encrypted message, AES mode, etc.)
 	 */
-	public Pkcs11CipherResult encryptAes(byte[] plaintext, Pkcs11SecretKey key, Pkcs11AesParams params);
+	public Pkcs11CipherResult encryptAes(Pkcs11Session session, byte[] plaintext, Pkcs11SecretKey key, Pkcs11AesParams params);
 	
 	/**
 	 * encrypts the given plaintext with the given key and given parameters
+	 * @param session       the session to use
 	 * @param plaintext			the message to encrypt
 	 * @param key						key to encrypt
 	 * @param params				contains the parameters to use for the encryption
 	 * @param aad           aaditional authentication data  to use for the encryption
 	 * @return              Cipher result (including encrypted message, AES mode, etc.)
 	 */
-	public Pkcs11CipherResult encryptAes(byte[] plaintext, Pkcs11SecretKey key, Pkcs11AesParams params, byte[] aad);
+	public Pkcs11CipherResult encryptAes(Pkcs11Session session, byte[] plaintext, Pkcs11SecretKey key, Pkcs11AesParams params, byte[] aad);
 	
 	
 	/**
@@ -181,42 +180,39 @@ public interface IPkcs11ClientApi
 	 * @param key           the key to use for the decryption
 	 * @return              decrypted message
 	 */
-	public byte[] decryptAes(Pkcs11CipherResult result, Pkcs11SecretKey key); 
+	public byte[] decryptAes(Pkcs11Session session, Pkcs11CipherResult result, Pkcs11SecretKey key); 
 	
 	/** creates a KeyService for the given session
-	 * @param session       session to use - session must be open and user must be logged in
 	 * @return              Pkcs11KeyService
 	 */
-	public IPkcs11KeyService createKeyService(Pkcs11Session session);
+	public IPkcs11KeyService createKeyService();
 	
 	
 	/**
 	 * creates an EncryptionService for the given session
-	 * @param session       session to use - session must be open and user must be logged in
 	 * @return              Pkcs11EncryptionService 
 	 */
-	public IPkcs11EncryptionService createEncryptionService(Pkcs11Session session);
+	public IPkcs11EncryptionService createEncryptionService();
 	
 	/**
 	 * creates a SignatureService for the given session
-	 * @param session       session to use - session must be open and user must be logged in
+	 * @param mechanism     describes the mechanism to use 
 	 * @return              Pkcs11SignatureService
 	 */
-		public IPkcs11SignatureService createSignatureService(Pkcs11Session session, int mechanism);
+		public IPkcs11SignatureService createSignatureService(int mechanism);
 	
 	
 	/**
 	 * creates a DefaultKeyImportExportService for the given session
-	 * @param session       session to use - session must be open and user must be logged in
 	 * @return              Pkcs11DefaultKeyImportExportService
 	 */
-	public Pkcs11DefaultKeyImportExportService createDefaultKeyImportExportService(Pkcs11Session session);
+	public Pkcs11DefaultKeyImportExportService createDefaultKeyImportExportService();
 	
 	/**
 	 * lists all available keys for the token
 	 * @return              list of Pkcs11Key
 	 */
-	public List<Pkcs11Key> listAllKeys();
+	public List<Pkcs11Key> listAllKeys(Pkcs11Session session);
 	
 	
 	/**
@@ -224,19 +220,19 @@ public interface IPkcs11ClientApi
 	 * @param query         contains filter mechanism which keys should be searched
 	 * @return              list of found keys
 	 */
-	public List<Pkcs11Key> listKeys(Pkcs11KeyQuery query);
+	public List<Pkcs11Key> listKeys(Pkcs11Session session, Pkcs11KeyQuery query);
 	
 	/**
 	 * deletes the given key if key is not null
 	 * @param key           key to delete
 	 */
-	public void deleteKey(Pkcs11Key key);
+	public void deleteKey(Pkcs11Session session, Pkcs11Key key);
 	
 	/**
 	 * deletes public and private key if keypair is not null
 	 * @param keyPair       key pair to delete 
 	 */
-	public void deleteKeyPair(Pkcs11KeyPair keyPair);
+	public void deleteKeyPair(Pkcs11Session session, Pkcs11KeyPair keyPair);
 
 	/**
 	 * deletes public and private key 
@@ -244,7 +240,7 @@ public interface IPkcs11ClientApi
 	 * @param handlePublicKey 			handle for private key 
 	 */
 	
-	public void deleteKeyPair(long handlePrivateKey, long handlePublicKey);
+	public void deleteKeyPair(Pkcs11Session session, long handlePrivateKey, long handlePublicKey);
 
 	
 	/**
@@ -270,7 +266,7 @@ public interface IPkcs11ClientApi
 	 * retrieves information on the current slot
 	 * @return             slot info
 	 */
-	Pkcs11Slot getSlotInfo();
+	Pkcs11Slot getSlotInfo(long slotId);
 	
 	
 	/**
@@ -286,28 +282,28 @@ public interface IPkcs11ClientApi
 	 * retrieves information on the token in the current slot
 	 * @return             token info
 	 */
-	Pkcs11TokenInfo getTokenInfo();
+	Pkcs11TokenInfo getTokenInfo(long slotId);
 	
 	
   /**
    * retrieves information about the supported mechanisms
    * @return             list of all available mechanims
    */
-  public List<Long> getMechanismList();
+  public List<Long> getMechanismList(Pkcs11Session session);
   
   /**
    * retrieves information about a given type
    * @param mechanismType   mechanism type to use
    * @return                information on the given mechanism type
    */
-  public Pkcs11MechanismInfo getMechanismInfo(long mechanismType);
+  public Pkcs11MechanismInfo getMechanismInfo(Pkcs11Session session, long mechanismType);
   
 	/**
 	 * checks if a given mechanism is supported
 	 * @param requestedMechanism
 	 * @return true if mechanism is supported, otherwise false
 	 */
-	public boolean isMechanismSupported(long requestedMechanism);  
+	public boolean isMechanismSupported(Pkcs11Session session, long requestedMechanism);  
   
 
 	
@@ -316,7 +312,7 @@ public interface IPkcs11ClientApi
 	 * @param label
 	 * @return keypair, otherwise null
 	 */
-	public Pkcs11KeyPair findKeyPair(String label);
+	public Pkcs11KeyPair findKeyPair(Pkcs11Session session, String label);
 	
 	/**
 	 * gets the current KeyServcie 
@@ -332,7 +328,7 @@ public interface IPkcs11ClientApi
 	 * 
 	 */
 	
-	public long getModulusBits(Pkcs11Key key);
+	public long getModulusBits(Pkcs11Session session, Pkcs11Key key);
 	
 	/**
 	 * gets the exponent of the key given in parameter key
@@ -341,7 +337,7 @@ public interface IPkcs11ClientApi
 	 * 
 	 */
 	
-	public byte[] getExponent(Pkcs11Key key);
+	public byte[] getExponent(Pkcs11Session session, Pkcs11Key key);
 	
 	/**
 	 * gets the EC parameters of the key given in parameter key
@@ -350,7 +346,7 @@ public interface IPkcs11ClientApi
 	 * 
 	 */
 	
-	public byte[] getEC_Params(Pkcs11Key key);
+	public byte[] getEC_Params(Pkcs11Session session, Pkcs11Key key);
 	
 	
 	/**

@@ -1,19 +1,33 @@
 package de.rziegaus.pkcs11.coreapi;
 
+import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_CANCELFUNCTION;
+import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_CLOSEALLSESSIONS;
 import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_CLOSESESSION;
+import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_COPYOBJECT;
 import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_CREATE_OBJECT;
 import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_DECRYPT;
+import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_DECRYPTDIGESTUPDATE;
 import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_DECRYPTFINAL;
 import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_DECRYPTINIT;
+import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_DECRYPTMESSAGE;
+import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_DECRYPTMESSAGEBEGIN;
+import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_DECRYPTMESSAGENEXT;
 import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_DECRYPTUPDATE;
+import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_DECRYPTVERIFYUPDATE;
+import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_DERIVEKEY;
 import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_DESTROY_OBJECT;
 import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_DIGEST;
+import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_DIGESTENCRYPTUPDATE;
 import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_DIGESTFINAL;
 import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_DIGESTINIT;
+import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_DIGESTKEY;
 import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_DIGESTUPDATE;
 import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_ENCRYPT;
 import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_ENCRYPTFINAL;
 import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_ENCRYPTINIT;
+import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_ENCRYPTMESSAGE;
+import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_ENCRYPTMESSAGEBEGIN;
+import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_ENCRYPTMESSAGENEXT;
 import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_ENCRYPTUPDATE;
 import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_FINALIZE;
 import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_FIND_OBJECTS;
@@ -23,8 +37,13 @@ import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_GENERATEKEY;
 import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_GENERATEKEYPAIR;
 import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_GENERATERANDOM;
 import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_GETATTRIBUTEVALUE;
+import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_GETFUNCTIONLIST;
+import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_GETFUNCTIONSTATUS;
 import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_GETMECHANISMINFO;
 import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_GETMECHANISMLIST;
+import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_GETOBJECTSIZE;
+import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_GETOPERATIONSTATE;
+import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_GETSESSIONINFO;
 import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_GETSLOTINFO;
 import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_GETSLOTLIST;
 import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_GETTOKENINFO;
@@ -33,19 +52,38 @@ import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_INITIALIZE;
 import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_INITPIN;
 import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_INITTOKEN;
 import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_LOGIN;
+import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_LOGINUSER;
 import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_LOGOUT;
+import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_MESSAGEDECRYPTINIT;
+import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_MESSAGEENCRYPTINIT;
+import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_MESSAGESIGNINIT;
+import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_MESSAGEVERIFYINIT;
 import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_OPENSESSION;
 import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_SEEDRANDOM;
+import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_SESSIONCANCEL;
+import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_SETOPERATIONSTATE;
 import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_SETPIN;
 import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_SIGN;
+import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_SIGNENCRYPTUPDATE;
 import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_SIGNFINAL;
 import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_SIGNINIT;
+import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_SIGNMESSAGE;
+import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_SIGNMESSAGEBEGIN;
+import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_SIGNMESSAGENEXT;
+import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_SIGNRECOVER;
+import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_SIGNRECOVERINIT;
 import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_SIGNUPDATE;
 import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_UNWRAPKEY;
 import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_VERIFY;
 import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_VERIFYFINAL;
 import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_VERIFYINIT;
+import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_VERIFYMESSAGE;
+import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_VERIFYMESSAGEBEGIN;
+import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_VERIFYMESSAGENEXT;
+import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_VERIFYRECOVER;
+import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_VERIFYRECOVERINIT;
 import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_VERIFYUPDATE;
+import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_WAITFORSLOTEVENT;
 import static de.rziegaus.pkcs11.common.Pkcs11FunctionNames.C_WRAPKEY;
 import static de.rziegaus.pkcs11.common.Pkcs11Types.JAVA_CK_ULONG;
 import static java.lang.foreign.ValueLayout.ADDRESS;
@@ -61,6 +99,9 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.NoSuchElementException;
 
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
 import de.rziegaus.pkcs11.exception.Pkcs11Exception;
 
 public final class Pkcs11MethodRegistry
@@ -68,6 +109,8 @@ public final class Pkcs11MethodRegistry
 	private final Linker linker;
 	private final SymbolLookup lookup;
 	private Map<String, Pkcs11Function> pkcs11Functions = new HashMap<>();
+	private static Logger logger = LogManager.getLogger(Pkcs11MethodRegistry.class);
+	
 
 	public Pkcs11MethodRegistry(SymbolLookup lookup, Linker linker)
 	{
@@ -111,9 +154,22 @@ public final class Pkcs11MethodRegistry
 		    ValueLayout.ADDRESS,   // Notify
 		    ValueLayout.ADDRESS);  // Session
 		
+		addMethod(C_CLOSEALLSESSIONS, 
+				ValueLayout.JAVA_LONG,  // rc
+		    ValueLayout.JAVA_LONG); // slotId
+
 		addMethod(C_CLOSESESSION, 
 				ValueLayout.JAVA_LONG,  // rc
 		    ValueLayout.JAVA_LONG); // sessionId
+		
+
+		addMethod(C_COPYOBJECT, 
+				ValueLayout.JAVA_LONG,  // rc
+		    ValueLayout.JAVA_LONG,  // sessionId
+		    ValueLayout.JAVA_LONG,  // hObject
+		    ValueLayout.ADDRESS,    // pTemplate
+		    ValueLayout.JAVA_LONG,  // ulCount
+		    ValueLayout.ADDRESS);   // hpNewObject
 		
 		addMethod(C_LOGIN,
 				ValueLayout.JAVA_LONG,  // rc
@@ -402,6 +458,283 @@ public final class Pkcs11MethodRegistry
 		    JAVA_LONG);            // length random data   
 		
 		
+		// NEW
+		
+		addMethod(C_GETFUNCTIONLIST,
+        JAVA_LONG,   // rc
+        ADDRESS);    // ppFunctionList
+
+		addMethod(C_GETSESSIONINFO,
+		        JAVA_LONG,   // rc
+		        JAVA_LONG,   // session
+		        ADDRESS);    // pInfo
+		
+		addMethod(C_GETOPERATIONSTATE,
+		        JAVA_LONG,   // rc
+		        JAVA_LONG,   // session
+		        ADDRESS,     // pOperationState
+		        ADDRESS);    // pulOperationStateLen
+		
+		addMethod(C_SETOPERATIONSTATE,
+		        JAVA_LONG,   // rc
+		        JAVA_LONG,   // session
+		        ADDRESS,     // pOperationState
+		        JAVA_LONG,   // ulOperationStateLen
+		        JAVA_LONG,   // hEncryptionKey
+		        JAVA_LONG);  // hAuthenticationKey
+		
+		addMethod(C_GETOBJECTSIZE,
+		        JAVA_LONG,   // rc
+		        JAVA_LONG,   // session
+		        JAVA_LONG,   // object
+		        ADDRESS);    // pulSize
+		
+		addMethod(C_GETFUNCTIONSTATUS,
+		        JAVA_LONG,   // rc
+		        JAVA_LONG);  // session
+		
+		addMethod(C_CANCELFUNCTION,
+		        JAVA_LONG,   // rc
+		        JAVA_LONG);  // session
+		
+		addMethod(C_WAITFORSLOTEVENT,
+		        JAVA_LONG,   // rc
+		        JAVA_LONG,   // flags
+		        ADDRESS,     // pSlot
+		        ADDRESS);    // pReserved
+		
+		addMethod(C_DIGESTKEY,
+		        JAVA_LONG,   // rc
+		        JAVA_LONG,   // session
+		        JAVA_LONG);  // hKey
+		
+		addMethod(C_SIGNRECOVERINIT,
+		        JAVA_LONG,   // rc
+		        JAVA_LONG,   // session
+		        ADDRESS,     // pMechanism
+		        JAVA_LONG);  // hKey
+		
+		addMethod(C_SIGNRECOVER,
+		        JAVA_LONG,   // rc
+		        JAVA_LONG,   // session
+		        ADDRESS,     // pData
+		        JAVA_LONG,   // ulDataLen
+		        ADDRESS,     // pSignature
+		        ADDRESS);    // pulSignatureLen
+		
+		addMethod(C_VERIFYRECOVERINIT,
+		        JAVA_LONG,   // rc
+		        JAVA_LONG,   // session
+		        ADDRESS,     // pMechanism
+		        JAVA_LONG);  // hKey
+		
+		addMethod(C_VERIFYRECOVER,
+		        JAVA_LONG,   // rc
+		        JAVA_LONG,   // session
+		        ADDRESS,     // pSignature
+		        JAVA_LONG,   // ulSignatureLen
+		        ADDRESS,     // pData
+		        ADDRESS);    // pulDataLen
+		
+		addMethod(C_DIGESTENCRYPTUPDATE,
+		        JAVA_LONG,   // rc
+		        JAVA_LONG,   // session
+		        ADDRESS,     // pPart
+		        JAVA_LONG,   // ulPartLen
+		        ADDRESS,     // pEncryptedPart
+		        ADDRESS);    // pulEncryptedPartLen
+		
+		addMethod(C_DECRYPTDIGESTUPDATE,
+		        JAVA_LONG,   // rc
+		        JAVA_LONG,   // session
+		        ADDRESS,     // pEncryptedPart
+		        JAVA_LONG,   // ulEncryptedPartLen
+		        ADDRESS,     // pPart
+		        ADDRESS);    // pulPartLen
+		
+		addMethod(C_SIGNENCRYPTUPDATE,
+		        JAVA_LONG,   // rc
+		        JAVA_LONG,   // session
+		        ADDRESS,     // pPart
+		        JAVA_LONG,   // ulPartLen
+		        ADDRESS,     // pEncryptedPart
+		        ADDRESS);    // pulEncryptedPartLen
+		
+		addMethod(C_DECRYPTVERIFYUPDATE,
+		        JAVA_LONG,   // rc
+		        JAVA_LONG,   // session
+		        ADDRESS,     // pEncryptedPart
+		        JAVA_LONG,   // ulEncryptedPartLen
+		        ADDRESS,     // pPart
+		        ADDRESS);    // pulPartLen
+		
+		addMethod(C_DERIVEKEY,
+		        JAVA_LONG,   // rc
+		        JAVA_LONG,   // session
+		        ADDRESS,     // pMechanism
+		        JAVA_LONG,   // hBaseKey
+		        ADDRESS,     // pTemplate
+		        ADDRESS);    // pulDerivedKey
+		
+		addMethod(C_LOGINUSER,
+		        JAVA_LONG,   // rc
+		        JAVA_LONG,   // session
+		        JAVA_LONG,   // userType
+		        ADDRESS,     // pPin
+		        JAVA_LONG,   // ulPinLen
+		        ADDRESS,     // pReserved
+		        JAVA_LONG);  // flags
+		
+		
+		addMethod(C_SESSIONCANCEL,
+		        JAVA_LONG,   // rc
+		        JAVA_LONG,   // session
+		        JAVA_LONG);  // flags
+		
+		addMethod(C_MESSAGEENCRYPTINIT,
+		        JAVA_LONG,   // rc
+		        JAVA_LONG,   // session
+		        ADDRESS,     // pMechanism
+		        JAVA_LONG,   // hKey
+		        ADDRESS);    // pParameter
+		
+		addMethod(C_ENCRYPTMESSAGE,
+		        JAVA_LONG,   // rc
+		        JAVA_LONG,   // session
+		        ADDRESS,     // pMessage
+		        JAVA_LONG,   // ulMessageLen
+		        ADDRESS,     // pEncryptedMessage
+		        JAVA_LONG,   // pulEncryptedMessageLen
+		        JAVA_LONG,   // flags
+		        ADDRESS,     // pLastEncryptedPart
+		        ADDRESS);    // pulLastEncryptedPartLen
+		
+		addMethod(C_ENCRYPTMESSAGEBEGIN,
+		        JAVA_LONG,   // rc
+		        JAVA_LONG,   // session
+		        ADDRESS,     // pMessage
+		        JAVA_LONG,   // ulMessageLen
+		        ADDRESS);    // pParameter
+		
+		addMethod(C_ENCRYPTMESSAGENEXT,
+		        JAVA_LONG,   // rc
+		        JAVA_LONG,   // session
+		        ADDRESS,     // pPart
+		        JAVA_LONG,   // ulPartLen
+		        ADDRESS,     // pEncryptedPart
+		        JAVA_LONG,   // pulEncryptedPartLen
+		        ADDRESS,     // pParameter
+		        ADDRESS,     // pLastEncryptedPart
+		        ADDRESS);    // pulLastEncryptedPartLen
+		
+		addMethod(C_MESSAGEDECRYPTINIT,
+		        JAVA_LONG,   // rc
+		        JAVA_LONG,   // session
+		        ADDRESS,     // pMechanism
+		        JAVA_LONG,   // hKey
+		        ADDRESS);    // pParameter
+		
+		addMethod(C_DECRYPTMESSAGE,
+		        JAVA_LONG,   // rc
+		        JAVA_LONG,   // session
+		        ADDRESS,     // pEncryptedMessage
+		        JAVA_LONG,   // ulEncryptedMessageLen
+		        ADDRESS,     // pMessage
+		        JAVA_LONG,   // pulMessageLen
+		        JAVA_LONG,   // flags
+		        ADDRESS,     // pLastPart
+		        ADDRESS);    // pulLastPartLen
+		
+		addMethod(C_DECRYPTMESSAGEBEGIN,
+		        JAVA_LONG,   // rc
+		        JAVA_LONG,   // session
+		        ADDRESS,     // pEncryptedMessage
+		        JAVA_LONG,   // ulEncryptedMessageLen
+		        ADDRESS);    // pParameter
+		
+		addMethod(C_DECRYPTMESSAGENEXT,
+		        JAVA_LONG,   // rc
+		        JAVA_LONG,   // session
+		        ADDRESS,     // pEncryptedPart
+		        JAVA_LONG,   // ulEncryptedPartLen
+		        ADDRESS,     // pPart
+		        JAVA_LONG,   // pulPartLen
+		        ADDRESS,     // pParameter
+		        ADDRESS,     // pLastPart
+		        ADDRESS);    // pulLastPartLen
+		
+		addMethod(C_MESSAGESIGNINIT,
+		        JAVA_LONG,   // rc
+		        JAVA_LONG,   // session
+		        ADDRESS,     // pMechanism
+		        JAVA_LONG,   // hKey
+		        ADDRESS);    // pParameter
+		
+		addMethod(C_SIGNMESSAGE,
+		        JAVA_LONG,   // rc
+		        JAVA_LONG,   // session
+		        ADDRESS,     // pMessage
+		        JAVA_LONG,   // ulMessageLen
+		        ADDRESS,     // pSignature
+		        JAVA_LONG,   // pulSignatureLen
+		        ADDRESS,     // pParameter
+		        ADDRESS,     // pLastSignaturePart
+		        ADDRESS);    // pulLastSignaturePartLen
+		
+		addMethod(C_SIGNMESSAGEBEGIN,
+		        JAVA_LONG,   // rc
+		        JAVA_LONG,   // session
+		        ADDRESS,     // pMessage
+		        JAVA_LONG,   // ulMessageLen
+		        ADDRESS);    // pParameter
+		
+		addMethod(C_SIGNMESSAGENEXT,
+		        JAVA_LONG,   // rc
+		        JAVA_LONG,   // session
+		        ADDRESS,     // pPart
+		        JAVA_LONG,   // ulPartLen
+		        ADDRESS,     // pSignaturePart
+		        ADDRESS,     // pulSignaturePartLen
+		        ADDRESS,     // pParameter
+		        ADDRESS,     // pLastSignaturePart
+		        ADDRESS);    // pulLastSignaturePartLen
+		
+		addMethod(C_MESSAGEVERIFYINIT,
+		        JAVA_LONG,   // rc
+		        JAVA_LONG,   // session
+		        ADDRESS,     // pMechanism
+		        JAVA_LONG,   // hKey
+		        ADDRESS);    // pParameter
+		
+		addMethod(C_VERIFYMESSAGE,
+		        JAVA_LONG,   // rc
+		        JAVA_LONG,   // session
+		        ADDRESS,     // pMessage
+		        JAVA_LONG,   // ulMessageLen
+		        ADDRESS,     // pSignature
+		        JAVA_LONG,   // ulSignatureLen
+		        ADDRESS,     // pParameter
+		        ADDRESS,     // pLastPart
+		        ADDRESS);    // pulLastPartLen
+		
+		addMethod(C_VERIFYMESSAGEBEGIN,
+		        JAVA_LONG,   // rc
+		        JAVA_LONG,   // session
+		        ADDRESS,     // pMessage
+		        JAVA_LONG,   // ulMessageLen
+		        ADDRESS);    // pParameter
+		
+		addMethod(C_VERIFYMESSAGENEXT,
+		        JAVA_LONG,   // rc
+		        JAVA_LONG,   // session
+		        ADDRESS,     // pPart
+		        JAVA_LONG,   // ulPartLen
+		        ADDRESS,     // pSignaturePart
+		        ADDRESS,     // pulSignaturePartLen
+		        ADDRESS,     // pParameter
+		        ADDRESS,     // pLastSignaturePart
+		        ADDRESS);    // pulLastSignaturePartLen		
+		
 	}
 
 
@@ -411,7 +744,10 @@ public final class Pkcs11MethodRegistry
 		{
 	    throw new IllegalStateException("Method '" + name + "' already exists in map.");
 		}
-		pkcs11Functions.put(name, new Pkcs11Function(name, handle));
+		if (handle != null)
+		{
+		  pkcs11Functions.put(name, new Pkcs11Function(name, handle));
+		}
 	}
 		
 	
@@ -439,8 +775,16 @@ public final class Pkcs11MethodRegistry
 	
 	private MethodHandle addMethod(String methodName, MemoryLayout resultLayout, MemoryLayout... argumentsLayout)
 	{
-		MethodHandle methodHandle = lookupMethod(methodName, resultLayout, argumentsLayout);
-		addMethod(methodName, methodHandle);
+		MethodHandle methodHandle = null;
+		try
+		{
+			methodHandle = lookupMethod(methodName, resultLayout, argumentsLayout);
+		  addMethod(methodName, methodHandle);
+		}
+		catch (Pkcs11Exception e)
+		{
+			 logger.trace(e.getMessage());
+		}
 		return methodHandle;
 	}	
 	

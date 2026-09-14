@@ -2,6 +2,7 @@ package de.rziegaus.pkcs11.common;
 
 import java.security.PrivateKey;
 
+import de.rziegaus.pkcs11.coreapi.Pkcs11Session;
 import de.rziegaus.pkcs11.coreapi.signature.IPkcs11SignatureService;
 import de.rziegaus.pkcs11.key.Pkcs11Key;
 
@@ -19,9 +20,9 @@ public class Pkcs11HsmSigner implements IPkcs11HsmSigner
 
 	
 	@Override
-	public byte[] sign(byte[] dataToSign) throws Exception
+	public byte[] sign(Pkcs11Session session, byte[] dataToSign) throws Exception
 	{
-		return signatureService.sign(dataToSign, (Pkcs11Key) privateKey);
+		return signatureService.sign(session, dataToSign, (Pkcs11Key) privateKey);
 	}
 }	
 	

@@ -24,7 +24,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import de.rziegaus.pkcs11.clientapi.IPkcs11ClientApi;
-import de.rziegaus.pkcs11.clientapi.Pkcs11ClientApi;
+import de.rziegaus.pkcs11.clientapi.Pkcs11ClientFactory;
 import de.rziegaus.pkcs11.common.Pkcs11ConnectConfig;
 import de.rziegaus.pkcs11.common.Pkcs11ConnectConfigParser;
 import de.rziegaus.pkcs11.common.Pkcs11Constants;
@@ -69,27 +69,23 @@ import de.rziegaus.pkcs11.utils.Pkcs11Utils;
 
 public class LibrePkcs11Demo
 {
-	public final static long SLOT_ID_LINUX = 290970634L; // Linux - Test-Slot
-	public final static long SLOT_ID_LINUX2 = 942212769L; // Linux - Test-Slot
-	
-	public final static long SLOT_ID_WINDOWS = 815082542; // Windows - Test-Slot
 	private static final Logger logger = LogManager.getLogger(LibrePkcs11Demo.class);
 
 	private Pkcs11ConnectConfig configWindowsSoftHsm2 = new Pkcs11ConnectConfig("D:/SoftHSM2/lib/softhsm2-x64.dll",
-	    SLOT_ID_WINDOWS, true, UserType.USER, "D:/etc/librepki/softhsm2.pin");
+			 "b26a4abbb0952c2e", true, UserType.USER, "D:/etc/librepki/softhsm2.pin");
 
 	private Pkcs11ConnectConfig configWindowsNitroHsm2 = new Pkcs11ConnectConfig("C:/pkcs11/opensc-pkcs11.dll",
-	    0, true, UserType.USER, "D:/etc/librepki/hsm.pin");
+			"DENK0402213", true, UserType.USER, "D:/etc/librepki/hsm.pin");
 	
-	private Pkcs11ConnectConfig configLinuxSoftHsm2 = new Pkcs11ConnectConfig("/usr/lib/softhsm/libsofthsm2.so", SLOT_ID_LINUX2,
-	    true, UserType.USER, "/etc/librepki/softhsm2.pin");
+	private Pkcs11ConnectConfig configLinuxSoftHsm2 = new Pkcs11ConnectConfig("/usr/lib/softhsm/libsofthsm2.so", 
+			"e3b8f57eb82906a1", true, UserType.USER, "/etc/librepki/softhsm2.pin");
 	
-	private Pkcs11ConnectConfig configLinuxNitroHsm2 = new Pkcs11ConnectConfig("/usr/local/lib/opensc-pkcs11.so",
-	    0, true, UserType.USER, "/etc/librepki/hsm.pin");
+	private Pkcs11ConnectConfig configLinuxNitroHsm2 = new Pkcs11ConnectConfig(
+			"/usr/local/lib/opensc-pkcs11.so", "DECC1208142", true, UserType.USER, "/etc/librepki/hsm.pin");
 	
 	private Pkcs11ConnectConfig config;
 	
-	private boolean useNitro = false;
+	private boolean useNitro = true;
 
 	public static void main(String[] args) throws Throwable
 	{
@@ -143,28 +139,29 @@ public class LibrePkcs11Demo
 		return config;
 	}
 
-	public void showInfos(IPkcs11ClientApi clientApi)
+	public void showInfos(Pkcs11Session session, IPkcs11ClientApi clientApi)
 	{
   	showCryptokiInfos(clientApi);
 		showAvailableSlots(clientApi);
-		showSlotInfos(clientApi);
-		showTokenInfos(clientApi);
-		// showMechanismInfo(config.slotId(), clientApi);
+		showSlotInfos(session, clientApi);
+		showTokenInfos(session, clientApi);
+		showMechanismInfo(session, clientApi);
 	}
 	
 	public void run()
 	{
 		IPkcs11ClientApi clientApi = null;
-		try
-		{
-			clientApi = Pkcs11ClientApi.connect(config);
-			setGlobalExceptionHandler();
-	     
-	    showInfos(clientApi);  
-			IPkcs11KeyService keyService = clientApi.createKeyService(clientApi.getSession());
-			
-			testSignature(clientApi, keyService, clientApi.getSession());
-			listKeyPairsFromHsm(clientApi);
+		Pkcs11ClientFactory factory = new Pkcs11ClientFactory();
+		
+		clientApi = factory.connect(config); 
+		setGlobalExceptionHandler();
+     
+    try(Pkcs11Session session = clientApi.openSession(config))
+    {
+	    showInfos(session, clientApi);  
+    	IPkcs11KeyService keyService = clientApi.createKeyService();
+			testSignature(session, clientApi, keyService);
+			listKeyPairsFromHsm(session, clientApi);
 			Pkcs11KeyQuery keyQuery = new Pkcs11KeyQuery();
 			keyQuery
 			  .withLabel("AESKey1")
@@ -185,22 +182,21 @@ public class LibrePkcs11Demo
 					.extractable(false)
 					.build();
 	
-			testEncryption(clientApi, keyService, baseKeySpec);
-			testWrappingAndUnwrapping(clientApi, keyService, baseKeySpec);
-		}
-		finally
+			testEncryption(session, clientApi, keyService, baseKeySpec);
+			testWrappingAndUnwrapping(session, clientApi, keyService, baseKeySpec);
+    }
+		catch(Pkcs11Exception e)
 		{
-			if (clientApi != null)
-			{
-		    clientApi.shutdown();
-			}
+			e.printStackTrace();
 		}
-
+    finally
+    {
+    }
 	}
 
-	private void showTokenInfos(IPkcs11ClientApi clientApi)
+	private void showTokenInfos(Pkcs11Session session, IPkcs11ClientApi clientApi)
 	{
-		Pkcs11TokenInfo tokenInfo = clientApi.getTokenInfo();		
+		Pkcs11TokenInfo tokenInfo = clientApi.getTokenInfo(session.getSlotId());		
     logger.info("Tokenlabel : " + tokenInfo.getLabel());
     logger.info("Token hardware version : " + tokenInfo.getHardwareVersion());
     logger.info("Token firmware version : " + tokenInfo.getFirmwareVersion());
@@ -212,16 +208,18 @@ public class LibrePkcs11Demo
 		List<Pkcs11Slot> slotList = clientApi.getSlotList();
 		
 		logger.info("Slot list:");
+		logger.info("---------_");
 		for (Pkcs11Slot slot : slotList)
 		{
 			logger.info(slot.getSlotId() + ": " + slot.getManufacturerId());
 		}
 	}
 
-	private void showSlotInfos(IPkcs11ClientApi clientApi)
+	private void showSlotInfos(Pkcs11Session session, IPkcs11ClientApi clientApi)
 	{
-		Pkcs11Slot slotInfo = clientApi.getSlotInfo();
+		Pkcs11Slot slotInfo = clientApi.getSlotInfo(session.getSlotId());
 		logger.info("Current slot");
+		logger.info("------------");
 		logger.info("SlotInfo: " + slotInfo.getSlotId() + ": " + slotInfo.getManufacturerId());
 	}
 	
@@ -230,13 +228,14 @@ public class LibrePkcs11Demo
 	{
 		Pkcs11Info info = clientApi.getInfo();
     logger.info("Cryptoki info");
+    logger.info("-------------");
     logger.info(info.getLibraryDescription());
     logger.info(info.getLibraryVersionString());
     logger.info(info.getManufacturerId());
 	}
 
 
-	private void testSignature(IPkcs11ClientApi clientApi, IPkcs11KeyService keyService, Pkcs11Session session)
+	private void testSignature(Pkcs11Session session, IPkcs11ClientApi clientApi, IPkcs11KeyService keyService)
 	{
 		Pkcs11KeyPair rsaKeyPair = null;
 		Pkcs11KeyPair ecKeyPair = null;
@@ -268,7 +267,7 @@ public class LibrePkcs11Demo
 			    .build();
 
 			logger.info("Starting generation of RSA keypair");
-			rsaKeyPair = generateRsaKeyPair(keyService, session, rsaPublicSpec, rsaPrivateSpec);
+			rsaKeyPair = generateRsaKeyPair(session, keyService, rsaPublicSpec, rsaPrivateSpec);
 			logger.info("Done with generation of RSA keypair");
 			
 			String label5 = "TestKey#10";
@@ -293,18 +292,18 @@ public class LibrePkcs11Demo
           .build();
 
 			logger.info("Starting generation of EC keypair");
-			ecKeyPair = generateEcKeyPair(keyService, session, ecPublicSpec, ecPrivateSpec);
+			ecKeyPair = generateEcKeyPair(session, keyService, ecPublicSpec, ecPrivateSpec);
 			logger.info("Down with generation of EC keypair");
 
 			try
 			{
 				byte[] message = "Hello, World".getBytes(StandardCharsets.UTF_8);
-				signAndVerifyWithDigest(message, clientApi , rsaKeyPair, Pkcs11SignatureAlgorithm.RSA, Pkcs11DigestAlgorithm.SHA256);
-				signAndVerifyWithDigest(message, clientApi, ecKeyPair, Pkcs11SignatureAlgorithm.EC, Pkcs11DigestAlgorithm.SHA256);
+				signAndVerifyWithDigest(session, message, clientApi , rsaKeyPair, Pkcs11SignatureAlgorithm.RSA, Pkcs11DigestAlgorithm.SHA256);
+				signAndVerifyWithDigest(session, message, clientApi, ecKeyPair, Pkcs11SignatureAlgorithm.EC, Pkcs11DigestAlgorithm.SHA256);
 				
 				logger.info("Now signing with HSM-generated digest (with fallback)");
-				signAndVerify(message, clientApi , rsaKeyPair, Pkcs11SignatureAlgorithm.RSA, Pkcs11DigestAlgorithm.SHA256);
-				signAndVerify(message, clientApi, ecKeyPair, Pkcs11SignatureAlgorithm.EC, Pkcs11DigestAlgorithm.SHA256);
+				signAndVerify(session, message, clientApi , rsaKeyPair, Pkcs11SignatureAlgorithm.RSA, Pkcs11DigestAlgorithm.SHA256);
+				signAndVerify(session, message, clientApi, ecKeyPair, Pkcs11SignatureAlgorithm.EC, Pkcs11DigestAlgorithm.SHA256);
 			}
 			catch (Pkcs11Exception e)
 			{
@@ -313,16 +312,16 @@ public class LibrePkcs11Demo
 		}
 		finally
 		{
-			printAllKeys(clientApi);
-			clientApi.deleteKeyPair(rsaKeyPair);
-			clientApi.deleteKeyPair(ecKeyPair);
-			printAllKeys(clientApi);
+			printAllKeys(session, clientApi);
+			clientApi.deleteKeyPair(session, rsaKeyPair);
+			clientApi.deleteKeyPair(session, ecKeyPair);
+			printAllKeys(session, clientApi);
 		}
 	}
 
-	private void printAllKeys(IPkcs11ClientApi clientApi)
+	private void printAllKeys(Pkcs11Session session, IPkcs11ClientApi clientApi)
 	{
-		List <Pkcs11Key> keyList = clientApi.listAllKeys();
+		List <Pkcs11Key> keyList = clientApi.listAllKeys(session);
 		for (Pkcs11Key key : keyList)
 		{
 		  logger.info(key);
@@ -347,7 +346,7 @@ public class LibrePkcs11Demo
 		}
 	}
 	
-	private void testEncryption(IPkcs11ClientApi clientApi, IPkcs11KeyService keyService, Pkcs11AesKeySpec baseKeySpec)
+	private void testEncryption(Pkcs11Session session, IPkcs11ClientApi clientApi, IPkcs11KeyService keyService, Pkcs11AesKeySpec baseKeySpec)
 	{
 		Pkcs11SecretKey secretKey1 = null, secretKey2 = null;
 		Pkcs11SecretKey secretKey;
@@ -373,33 +372,33 @@ public class LibrePkcs11Demo
 					.lock(false)
 					.build();
 			
-			secretKey1 = createAesKey(keyService, encryptionKeySpec1);
+			secretKey1 = createAesKey(session, keyService, encryptionKeySpec1);
 			
 			logger.info("Key-Handle AES-Key: " + secretKey1.getKeyHandle());
-			secretKey2 = keyService.importAesKey(generateRawKey(), importKeySpec);
+			secretKey2 = keyService.importAesKey(session, generateRawKey(), importKeySpec);
 			logger.info("Key-Handle imported AES-Key: " + secretKey2.getKeyHandle());
 			secretKey = secretKey2;
 	
 			logger.info("Testing AES-CBC");
-	    testEncryptionWithCbc(clientApi, secretKey);
+	    testEncryptionWithCbc(session, clientApi, secretKey);
 	    logger.info("Testing AES-GCM, no AAD");
-	    testEncryptionWithGcmNoAad(clientApi, secretKey);
+	    testEncryptionWithGcmNoAad(session, clientApi, secretKey);
 	    logger.info("Testing AES-GCM, with AAD");
 
 	    byte[] aad = "User=42;Tx=12345".getBytes(StandardCharsets.UTF_8);
-	    testEncryptionWithGcmWithAad(clientApi, secretKey, aad);
+	    testEncryptionWithGcmWithAad(session, clientApi, secretKey, aad);
 	    
-	    clientApi.listAllKeys();
+	    clientApi.listAllKeys(session);
 	    
 		}
 		finally
 		{
-		  clientApi.deleteKey(secretKey1);
-		  clientApi.deleteKey(secretKey2);
+		  clientApi.deleteKey(session, secretKey1);
+		  clientApi.deleteKey(session, secretKey2);
 		}
 	}
 	
-	private void testWrappingAndUnwrapping(IPkcs11ClientApi clientApi, IPkcs11KeyService keyService, Pkcs11AesKeySpec baseKeySpec)
+	private void testWrappingAndUnwrapping(Pkcs11Session session, IPkcs11ClientApi clientApi, IPkcs11KeyService keyService, Pkcs11AesKeySpec baseKeySpec)
 	{
 		String wrappingKeyName = "WrappingKey1";
 		String encryptionKeyName1 = "Encryptionkey1";
@@ -418,7 +417,7 @@ public class LibrePkcs11Demo
 					.unwrap(true)
 					.lock(false)
 					.build();
-			wrappingKey = createAesKey(keyService, wrappingKeySpec);
+			wrappingKey = createAesKey(session, keyService, wrappingKeySpec);
 
 			Pkcs11AesKeySpec encryptionKeySpec = new Pkcs11AesKeySpec.Builder<>(baseKeySpec)
 					.keySize(256)
@@ -429,13 +428,13 @@ public class LibrePkcs11Demo
 					.extractable(true)
 					.lock(false)
 					.build();
-			encryptionKey = createAesKey(keyService, encryptionKeySpec);
+			encryptionKey = createAesKey(session, keyService, encryptionKeySpec);
 					
 			IPkcs11CoreApi coreApi = clientApi.getCoreApi();
-			Pkcs11KeyImportExportService impExpService = coreApi.createDefaultKeyImportExportService(clientApi.getSession());
+			Pkcs11KeyImportExportService impExpService = coreApi.createDefaultKeyImportExportService();
 			Pkcs11KeyExportOptions exportOptions = Pkcs11KeyExportOptions.builder(Pkcs11WrapAlgorithm.AES_KEY_WRAP_PAD)
 			    .wrappingKeyHandle(wrappingKey.getKeyHandle()).build();
-			byte[] keyBytes = impExpService.exportWrappedKey(encryptionKey, exportOptions);
+			byte[] keyBytes = impExpService.exportWrappedKey(session, encryptionKey, exportOptions);
 			
 			Pkcs11AesKeyImportSpec importSpec = new Pkcs11AesKeyImportSpec.Builder()
 			    .encrypt(true)
@@ -448,7 +447,7 @@ public class LibrePkcs11Demo
 			    .wrapAlgorithm(Pkcs11WrapAlgorithm.AES_KEY_WRAP_PAD)
 			    .build();
 
-			long keyHandle = impExpService.importWrappedKey(keyBytes, importSpec);
+			long keyHandle = impExpService.importWrappedKey(session, keyBytes, importSpec);
 			
 			decryptionKey = new Pkcs11SecretKey(keyHandle, 256, "AES", encryptionKeyName2, new byte[]
 			{ 0x44, 0x44 }, encryptionKey.getUsages());
@@ -457,11 +456,11 @@ public class LibrePkcs11Demo
 			new SecureRandom().nextBytes(iv);
 			Pkcs11AesParams params = Pkcs11AesParams.cbc().withIv(iv);
 			byte[] plainText = "Hello PKCS#11 Wrapping!".getBytes(StandardCharsets.UTF_8);
-			Pkcs11CipherResult result = clientApi.encryptAes(plainText, encryptionKey, params);
+			Pkcs11CipherResult result = clientApi.encryptAes(session, plainText, encryptionKey, params);
 			String plainTextString = new String(plainText, StandardCharsets.UTF_8);
 			logger.info("Plaintext : " + plainTextString);
 			logger.info("Ciphertext: " + HexFormat.of().formatHex(result.getOutput()));
-			byte[] decrypted = clientApi.decryptAes(result, decryptionKey);
+			byte[] decrypted = clientApi.decryptAes(session, result, decryptionKey);
 			String decryptedString = new String(decrypted, StandardCharsets.UTF_8);
 			logger.info("Decrypted: " + decryptedString);
 			if (plainTextString.equals(decryptedString))
@@ -475,32 +474,32 @@ public class LibrePkcs11Demo
 		}
 		finally
 		{
-			clientApi.deleteKey(wrappingKey);
-			clientApi.deleteKey(encryptionKey);
-			clientApi.deleteKey(decryptionKey);
+			clientApi.deleteKey(session, wrappingKey);
+			clientApi.deleteKey(session, encryptionKey);
+			clientApi.deleteKey(session, decryptionKey);
 		}
 	}
 
-	private Pkcs11SecretKey createAesKey(IPkcs11KeyService keyService, Pkcs11AesKeySpec keySpec)
+	private Pkcs11SecretKey createAesKey(Pkcs11Session session, IPkcs11KeyService keyService, Pkcs11AesKeySpec keySpec)
 	{
-		Pkcs11SecretKey secretKey = keyService.generateAesKey(keySpec);
+		Pkcs11SecretKey secretKey = keyService.generateAesKey(session, keySpec);
 		return secretKey;
 	}
 
 	
-	private void testEncryptionWithCbc(IPkcs11ClientApi clientApi, Pkcs11SecretKey secretKey)
+	private void testEncryptionWithCbc(Pkcs11Session session, IPkcs11ClientApi clientApi, Pkcs11SecretKey secretKey)
 	{
 		byte[] iv = new byte[16];
 		new SecureRandom().nextBytes(iv);
 		Pkcs11AesParams params = Pkcs11AesParams.cbc().withIv(iv);
 		byte[] plaintext = "Hello PKCS#11 AES CBC!".getBytes(StandardCharsets.UTF_8);
-		Pkcs11CipherResult result = clientApi.encryptAes(plaintext, secretKey, params);
+		Pkcs11CipherResult result = clientApi.encryptAes(session, plaintext, secretKey, params);
 		logger.info("Ciphertext: " + HexFormat.of().formatHex(result.getOutput()));
-		byte[] decrypted = clientApi.decryptAes(result, secretKey);
+		byte[] decrypted = clientApi.decryptAes(session, result, secretKey);
 		logger.info("Decrypted: " + new String(decrypted, StandardCharsets.UTF_8));
 	}
 
-	private void testEncryptionWithGcmNoAad(IPkcs11ClientApi clientApi, Pkcs11SecretKey secretKey)
+	private void testEncryptionWithGcmNoAad(Pkcs11Session session, IPkcs11ClientApi clientApi, Pkcs11SecretKey secretKey)
 	{
 		Pkcs11AesParams params;
 		try
@@ -509,8 +508,8 @@ public class LibrePkcs11Demo
 			    .withTagLength(128);
 			
 			byte[] plaintext = "Hello PKCS#11 GCM without AAD".getBytes(StandardCharsets.UTF_8);
-			Pkcs11CipherResult result = clientApi.encryptAes(plaintext, secretKey, params);
-			byte[] decrypted = clientApi.decryptAes(result, secretKey);
+			Pkcs11CipherResult result = clientApi.encryptAes(session, plaintext, secretKey, params);
+			byte[] decrypted = clientApi.decryptAes(session, result, secretKey);
 			logger.info("Plaintext : " + new String(plaintext, StandardCharsets.UTF_8));
 			logger.info("Decrypted : " + new String(decrypted, StandardCharsets.UTF_8));
 			
@@ -521,7 +520,7 @@ public class LibrePkcs11Demo
 		} 
 	}
 	
-	private void testEncryptionWithGcmWithAad(IPkcs11ClientApi clientApi, Pkcs11SecretKey secretKey, byte [] aad)
+	private void testEncryptionWithGcmWithAad(Pkcs11Session session, IPkcs11ClientApi clientApi, Pkcs11SecretKey secretKey, byte [] aad)
 	{
 		Pkcs11AesParams params;
 		try
@@ -530,8 +529,8 @@ public class LibrePkcs11Demo
 			    .withTagLength(128);
 			
 			byte[] plaintext = "Hello PKCS#11 GCM with AAD".getBytes(StandardCharsets.UTF_8);
-			Pkcs11CipherResult result = clientApi.encryptAes(plaintext, secretKey, params, aad);
-			byte[] decrypted = clientApi.decryptAes(result, secretKey);
+			Pkcs11CipherResult result = clientApi.encryptAes(session, plaintext, secretKey, params, aad);
+			byte[] decrypted = clientApi.decryptAes(session, result, secretKey);
 			logger.info("Plaintext : " + new String(plaintext, StandardCharsets.UTF_8));
 			logger.info("Decrypted : " + new String(decrypted, StandardCharsets.UTF_8));
 			logger.info("AAD       : " + new String(result.getAad(), StandardCharsets.UTF_8));			
@@ -543,11 +542,14 @@ public class LibrePkcs11Demo
 	}	
 	
 
-	private void showMechanismInfo(long firstSlotId, IPkcs11ClientApi clientApi)
+	private void showMechanismInfo(Pkcs11Session session, IPkcs11ClientApi clientApi)
 	{
-		List<Long> mechanismList = clientApi.getMechanismList();
+		List<Long> mechanismList = clientApi.getMechanismList(session);
 
-		logger.info("no of mechanisms found : " + mechanismList.size());
+		logger.info("Available mechanisms:" );
+		logger.info("---------------------" );
+		
+		logger.info("No of mechanisms found : " + mechanismList.size());
 		 for (long mechanism : mechanismList) { logger.info("mechanism " + mechanism +
 		 ": " + Pkcs11MechanismRegistry.getName(mechanism)); }
 		 
@@ -570,7 +572,7 @@ public class LibrePkcs11Demo
 		String message = "Hello World";
 		byte[] digest;
 
-		digest = digestService.digest(message.getBytes());
+		digest = digestService.digest(session, message.getBytes());
 		logger.info(Pkcs11Utils.bytesToHex(digest));
 	}
 
@@ -581,49 +583,49 @@ public class LibrePkcs11Demo
 		String message = "Hello World";
 		byte[] digest;
 
-		digestService.digestInit();
-		digestService.digestUpdate(message.getBytes());
-		digest = digestService.digestFinal();
+		digestService.digestInit(session);
+		digestService.digestUpdate(session, message.getBytes());
+		digest = digestService.digestFinal(session);
 		logger.info(Pkcs11Utils.bytesToHex(digest));
 	}
 
 
-	private Pkcs11KeyPair generateRsaKeyPair(IPkcs11KeyService keyService, Pkcs11Session session, Pkcs11RsaPublicKeySpec publicKeySpec, Pkcs11RsaPrivateKeySpec privateKeySpec)
+	private Pkcs11KeyPair generateRsaKeyPair(Pkcs11Session session, IPkcs11KeyService keyService, Pkcs11RsaPublicKeySpec publicKeySpec, Pkcs11RsaPrivateKeySpec privateKeySpec)
 	{
-		Pkcs11KeyPair keyPair = keyService.generateRsaKeyPair(publicKeySpec, privateKeySpec);
+		Pkcs11KeyPair keyPair = keyService.generateRsaKeyPair(session, publicKeySpec, privateKeySpec);
 		return keyPair;
 	}
 	
 	
-	private Pkcs11KeyPair generateEcKeyPair(IPkcs11KeyService keyService, Pkcs11Session session, Pkcs11EcPublicKeySpec publicKeySpec, Pkcs11EcPrivateKeySpec privateKeySpec)
+	private Pkcs11KeyPair generateEcKeyPair(Pkcs11Session session, IPkcs11KeyService keyService, Pkcs11EcPublicKeySpec publicKeySpec, Pkcs11EcPrivateKeySpec privateKeySpec)
 	{
-		Pkcs11KeyPair keyPair = keyService.generateEcKeyPair(publicKeySpec, privateKeySpec);
+		Pkcs11KeyPair keyPair = keyService.generateEcKeyPair(session, publicKeySpec, privateKeySpec);
 		return keyPair;
 	}
 	
 
-	private void signAndVerifyWithDigest(byte [] message, IPkcs11ClientApi clientApi, Pkcs11KeyPair keyPair, Pkcs11SignatureAlgorithm algorithm,
+	private void signAndVerifyWithDigest(Pkcs11Session session, byte [] message, IPkcs11ClientApi clientApi, Pkcs11KeyPair keyPair, Pkcs11SignatureAlgorithm algorithm,
 	    Pkcs11DigestAlgorithm digestAlgorithm)
 	{
 		Pkcs11PrivateKey signingKey = keyPair.getPrivate();
 		Pkcs11PublicKey publicKey = keyPair.getPublic();
 
-		byte[] signature = clientApi.signWithDigest(message, signingKey, algorithm, digestAlgorithm);
-		boolean result = clientApi.verifyWithDigest(message, signature, publicKey, algorithm, digestAlgorithm);
+		byte[] signature = clientApi.signWithDigest(session, message, signingKey, algorithm, digestAlgorithm);
+		boolean result = clientApi.verifyWithDigest(session, message, signature, publicKey, algorithm, digestAlgorithm);
 		logger.info("result verify with HSM clientApi.verifyWithDigest: " + result);
 		
 		verifyWithJcaKey(message, publicKey, signature);
 	}
 
 	
-	private void signAndVerify(byte [] message, IPkcs11ClientApi clientApi, Pkcs11KeyPair keyPair, Pkcs11SignatureAlgorithm algorithm,
+	private void signAndVerify(Pkcs11Session session, byte [] message, IPkcs11ClientApi clientApi, Pkcs11KeyPair keyPair, Pkcs11SignatureAlgorithm algorithm,
 	    Pkcs11DigestAlgorithm digestAlgorithm)
 	{
 		Pkcs11PrivateKey signingKey = keyPair.getPrivate();
 		Pkcs11PublicKey publicKey = keyPair.getPublic();
 
-		byte[] signature = clientApi.sign(message, signingKey, algorithm, digestAlgorithm);
-		boolean result = clientApi.verify(message, signature, publicKey, algorithm, digestAlgorithm);
+		byte[] signature = clientApi.sign(session, message, signingKey, algorithm, digestAlgorithm);
+		boolean result = clientApi.verify(session, message, signature, publicKey, algorithm, digestAlgorithm);
 		logger.info("result verify with HSM clientApi.verify: " + result);
 		verifyWithJcaKey(message, publicKey, signature);
 	}
@@ -748,10 +750,10 @@ public class LibrePkcs11Demo
 	}
 
 	
-	private void listKeyPairsFromHsm(IPkcs11ClientApi clientApi)
+	private void listKeyPairsFromHsm(Pkcs11Session session, IPkcs11ClientApi clientApi)
 	{
-		List <Pkcs11Key> privateKeys = createKeyList(clientApi, KeyClass.PRIVATE_KEY);
-		List <Pkcs11Key> publicKeys = createKeyList(clientApi, KeyClass.PUBLIC_KEY);
+		List <Pkcs11Key> privateKeys = createKeyList(session, clientApi, KeyClass.PRIVATE_KEY);
+		List <Pkcs11Key> publicKeys = createKeyList(session, clientApi, KeyClass.PUBLIC_KEY);
 		
 		for (Pkcs11Key privateKey : privateKeys)
 		{
@@ -768,7 +770,7 @@ public class LibrePkcs11Demo
 	{
 		for (Pkcs11Key publicKey : publicKeys)
 		{
-			if (publicKey.getKeyid() == privateKey.getKeyid() &&
+			if (publicKey.getKeyId() == privateKey.getKeyId() &&
 					publicKey.getLabel().equals(privateKey.getLabel()))
 			{
 		    return publicKey;
@@ -777,14 +779,14 @@ public class LibrePkcs11Demo
 		return null;
 	}
 
-	private List<Pkcs11Key> createKeyList(IPkcs11ClientApi clientApi, KeyClass keyClass)
+	private List<Pkcs11Key> createKeyList(Pkcs11Session session, IPkcs11ClientApi clientApi, KeyClass keyClass)
 	{
 		Pkcs11KeyQuery query = new Pkcs11KeyQuery();
 		query
 	  .withKeyClass(keyClass)
 	  .build();		
 		
-		List<Pkcs11Key> keyList = clientApi.listKeys(query);
+		List<Pkcs11Key> keyList = clientApi.listKeys(session, query);
 		return keyList;
 	}
 	

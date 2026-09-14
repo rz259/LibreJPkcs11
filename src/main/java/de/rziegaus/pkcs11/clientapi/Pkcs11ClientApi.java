@@ -17,7 +17,6 @@ import de.rziegaus.pkcs11.common.Pkcs11Enums.SessionFlag;
 import de.rziegaus.pkcs11.common.Pkcs11SignatureAlgorithm;
 import de.rziegaus.pkcs11.coreapi.IPkcs11Attribute;
 import de.rziegaus.pkcs11.coreapi.IPkcs11CoreApi;
-import de.rziegaus.pkcs11.coreapi.Pkcs11CoreApi;
 import de.rziegaus.pkcs11.coreapi.Pkcs11Info;
 import de.rziegaus.pkcs11.coreapi.Pkcs11MechanismInfo;
 import de.rziegaus.pkcs11.coreapi.Pkcs11Session;
@@ -50,7 +49,6 @@ import de.rziegaus.pkcs11.utils.Pkcs11Utils;
  */
 public class Pkcs11ClientApi implements IPkcs11ClientApi
 {
-	private final Pkcs11Session session;
 	private final IPkcs11CoreApi coreApi;
   private final IPkcs11EncryptionService encryptionService;
   private final IPkcs11KeyService keyService;
@@ -69,37 +67,24 @@ public class Pkcs11ClientApi implements IPkcs11ClientApi
 			Pkcs11DigestAlgorithm.SHA384, Pkcs11Constants.CKM_ECDSA_SHA384, 
 			Pkcs11DigestAlgorithm.SHA512, Pkcs11Constants.CKM_ECDSA_SHA512);
 
-	
 
-	private Pkcs11ClientApi(Pkcs11Session session, IPkcs11CoreApi coreApi)
+	public Pkcs11ClientApi(IPkcs11CoreApi coreApi)
 	{
-		this.session = session;
 		this.coreApi = coreApi;
-		this.encryptionService = createEncryptionService(session);
-		this.keyService = createKeyService(session);
+		this.encryptionService = createEncryptionService();
+		this.keyService = createKeyService();
 	}
 
-	/**
-	 * static factory that connects to a device using the specified parameters and creates a session and logs into the session
-	 * @param config contains the configuration to use
-	 * @return returns instance of a Pkcs11ClientApi
-	 */
-	
-	public static IPkcs11ClientApi connect(Pkcs11ConnectConfig config)
+	public Pkcs11Session openSession(Pkcs11ConnectConfig config)
 	{
-		Pkcs11CoreApi coreApi = new Pkcs11CoreApi(config.modulePath());
-		coreApi.initialize();
+		return connectInternal(config, coreApi);
+	}
+
+	private Pkcs11Session connectInternal(Pkcs11ConnectConfig config, IPkcs11CoreApi coreApi)
+	{
 		long  slotId;
 		
-		if (config.slotId() == -1)
-		{
-      slotId = getFirstSlotId(coreApi);			
-		}
-		else
-		{
-			slotId = config.slotId();
-		}
-				
+		slotId = resolveSlot(config);
     EnumSet<SessionFlag> flags = EnumSet.of(SessionFlag.SERIAL_SESSION);
     if (config.readWrite()) 
     {
@@ -116,13 +101,24 @@ public class Pkcs11ClientApi implements IPkcs11ClientApi
 				pin,
 				flagsArray);
 		Arrays.fill(pin, (byte) 0);
-		
-		return new Pkcs11ClientApi(session, coreApi);
+		return session;
 	}
 
+	private long resolveSlot(Pkcs11ConnectConfig config) 
+	{
+		List<Pkcs11Slot> slotList = getSlotList();
+    for (Pkcs11Slot slot : slotList) 
+    {
+    	if (slot.getSerialNumber().equals(config.serialNumber()))
+    	{
+    		return slot.getSlotId();
+    	}
+    }
+    throw new Pkcs11Exception("No matching device/slot found");
+  }	
 	
 	@Override
-	public Pkcs11CipherResult encryptAes(byte[] plaintext, Pkcs11SecretKey key, Pkcs11AesParams params, byte[] aad) 
+	public Pkcs11CipherResult encryptAes(Pkcs11Session session, byte[] plaintext, Pkcs11SecretKey key, Pkcs11AesParams params, byte[] aad) 
 	{
 		if (aad != null)
 		{
@@ -134,21 +130,21 @@ public class Pkcs11ClientApi implements IPkcs11ClientApi
 			};
 		}
 
-		encryptionService.encryptInit(key, params);
-		byte[] output = encryptionService.encrypt(plaintext);
+		encryptionService.encryptInit(session, key, params);
+		byte[] output = encryptionService.encrypt(session, plaintext);
 
 		return new Pkcs11CipherResult(output, params.getIv(), params.getMode(), params.getTagLength(), aad);
 	}
 
 	@Override
-	public Pkcs11CipherResult encryptAes(byte[] plaintext, Pkcs11SecretKey key, Pkcs11AesParams params) 
+	public Pkcs11CipherResult encryptAes(Pkcs11Session session, byte[] plaintext, Pkcs11SecretKey key, Pkcs11AesParams params) 
 	{
-		return encryptAes(plaintext, key, params, null);
+		return encryptAes(session, plaintext, key, params, null);
 	}
 
 
 	@Override
-	public byte[] decryptAes(Pkcs11CipherResult result, Pkcs11SecretKey key)
+	public byte[] decryptAes(Pkcs11Session session, Pkcs11CipherResult result, Pkcs11SecretKey key)
 	{
     // create AesParams from CipherResult
     Pkcs11AesParams params;
@@ -167,16 +163,10 @@ public class Pkcs11ClientApi implements IPkcs11ClientApi
         default -> throw new IllegalArgumentException("Unsupported mode: " + result.getMode());
     }
 
-    encryptionService.decryptInit(key, params);
-    return encryptionService.decrypt(result.getOutput());
+    encryptionService.decryptInit(session, key, params);
+    return encryptionService.decrypt(session, result.getOutput());
 	}
 	
-	
-	@Override
-	public Pkcs11Session getSession()
-	{
-		return session;
-	}
 	
 	@Override
 	public IPkcs11CoreApi getCoreApi()
@@ -185,52 +175,52 @@ public class Pkcs11ClientApi implements IPkcs11ClientApi
 	}
 
 	@Override
-	public byte[] sign(byte[] preHashedData, Pkcs11PrivateKey key, Pkcs11SignatureAlgorithm algorithm)
+	public byte[] sign(Pkcs11Session session, byte[] preHashedData, Pkcs11PrivateKey key, Pkcs11SignatureAlgorithm algorithm)
 	{
 		int mechanism = mapAlgorithmToMechanism(algorithm);
-		IPkcs11SignatureService service = coreApi.createSignatureService(session, mechanism);
-		return service.signDigest(preHashedData, key);
+		IPkcs11SignatureService service = coreApi.createSignatureService(mechanism);
+		return service.signDigest(session, preHashedData, key);
 	}
 
 	@Override
-	public byte[] sign(byte[] data, Pkcs11PrivateKey key, 
+	public byte[] sign(Pkcs11Session session, byte[] data, Pkcs11PrivateKey key, 
 			Pkcs11SignatureAlgorithm algorithm,
 			Pkcs11DigestAlgorithm digestAlgorithm)
 	{
 		int mechanism = mapAlgorithmToMechanism(algorithm, digestAlgorithm);
-		if (mechanism != -1 && isMechanismSupported(mechanism))
+		if (mechanism != -1 && isMechanismSupported(session, mechanism))
 		{
-		  IPkcs11SignatureService service = coreApi.createSignatureService(session, mechanism);
+		  IPkcs11SignatureService service = coreApi.createSignatureService(mechanism);
 		  
-		  return service.signDigest(data, key);
+		  return service.signDigest(session, data, key);
 		}
 		else
 		{
-			return signWithDigest(data, key, algorithm, digestAlgorithm);
+			return signWithDigest(session, data, key, algorithm, digestAlgorithm);
 		}
 	}
 
 	@Override
-	public byte[] signWithDigest(byte[] message, Pkcs11PrivateKey key, Pkcs11SignatureAlgorithm algorithm,
+	public byte[] signWithDigest(Pkcs11Session session, byte[] message, Pkcs11PrivateKey key, Pkcs11SignatureAlgorithm algorithm,
 	    Pkcs11DigestAlgorithm digestAlgorithm)
 	{
-	  return signWithDigest(message, key, algorithm, digestAlgorithm, toHashFunction());		
+	  return signWithDigest(session, message, key, algorithm, digestAlgorithm, toHashFunction());		
 	}
 
 	@Override
-	public byte[] signWithDigest(byte[] message, Pkcs11PrivateKey key, Pkcs11SignatureAlgorithm algorithm, Pkcs11DigestAlgorithm digestAlgorithm,
+	public byte[] signWithDigest(Pkcs11Session session, byte[] message, Pkcs11PrivateKey key, Pkcs11SignatureAlgorithm algorithm, Pkcs11DigestAlgorithm digestAlgorithm,
 	    Pkcs11DigestProvider digestProvider)
 	{
 		byte[] hash = digestProvider.digest(message, digestAlgorithm);
 
 		if (key instanceof Pkcs11RsaPrivateKey)
 		{
-			byte[] digest = createDigestInfo(hash, digestAlgorithm.getJcaName());
-			return sign(digest, key, Pkcs11SignatureAlgorithm.RSA);
+			byte[] digest = createDigestInfo(session, hash, digestAlgorithm.getJcaName());
+			return sign(session, digest, key, Pkcs11SignatureAlgorithm.RSA);
 		}
 		else if (key instanceof Pkcs11EcPrivateKey)
 		{
-			return sign(hash, key, Pkcs11SignatureAlgorithm.EC);
+			return sign(session, hash, key, Pkcs11SignatureAlgorithm.EC);
 		}
 		else
 		{
@@ -240,52 +230,52 @@ public class Pkcs11ClientApi implements IPkcs11ClientApi
 
 
   @Override
-	public boolean verify(byte[] data, byte[] signature, Pkcs11PublicKey key, 
+	public boolean verify(Pkcs11Session session, byte[] data, byte[] signature, Pkcs11PublicKey key, 
 			Pkcs11SignatureAlgorithm algorithm, Pkcs11DigestAlgorithm digestAlgorithm)
 	{
 		int mechanism = mapAlgorithmToMechanism(algorithm, digestAlgorithm);
-		if (mechanism != -1 && isMechanismSupported(mechanism))
+		if (mechanism != -1 && isMechanismSupported(session, mechanism))
 		{
-		  IPkcs11SignatureService service = coreApi.createSignatureService(session, mechanism);
+		  IPkcs11SignatureService service = coreApi.createSignatureService(mechanism);
 		  
-		  return service.verifyDigest(data, signature, key);
+		  return service.verifyDigest(session, data, signature, key);
 		}
 		else
 		{
-			return verifyWithDigest(data, signature, key, algorithm, digestAlgorithm);
+			return verifyWithDigest(session, data, signature, key, algorithm, digestAlgorithm);
 		}
 		
 	}
 	
 	
 	@Override
-	public boolean verify(byte[] preHashedData, byte[] signature, Pkcs11PublicKey key, Pkcs11SignatureAlgorithm algorithm)
+	public boolean verify(Pkcs11Session session, byte[] preHashedData, byte[] signature, Pkcs11PublicKey key, Pkcs11SignatureAlgorithm algorithm)
 	{
 		int mechanism = mapAlgorithmToMechanism(algorithm);
-		IPkcs11SignatureService service = coreApi.createSignatureService(session, mechanism);
-		return service.verifyDigest(preHashedData, signature, key);
+		IPkcs11SignatureService service = coreApi.createSignatureService(mechanism);
+		return service.verifyDigest(session, preHashedData, signature, key);
 	}
 
 	@Override
-	public boolean verifyWithDigest(byte[] message, byte[] signature, Pkcs11PublicKey key,
+	public boolean verifyWithDigest(Pkcs11Session session, byte[] message, byte[] signature, Pkcs11PublicKey key,
 	    Pkcs11SignatureAlgorithm algorithm, Pkcs11DigestAlgorithm digestAlgorithm)
 	{
-	  return verifyWithDigest(message, signature, key, algorithm, digestAlgorithm, toHashFunction());	}
+	  return verifyWithDigest(session, message, signature, key, algorithm, digestAlgorithm, toHashFunction());	}
 
 	@Override
-	public boolean verifyWithDigest(byte[] message, byte[] signature, Pkcs11PublicKey key,
+	public boolean verifyWithDigest(Pkcs11Session session, byte[] message, byte[] signature, Pkcs11PublicKey key,
 	    Pkcs11SignatureAlgorithm algorithm, Pkcs11DigestAlgorithm digestAlgorithm, Pkcs11DigestProvider digestProvider)
 	{
 		byte[] hash = digestProvider.digest(message, digestAlgorithm);
 
 		if (key instanceof Pkcs11RsaPublicKey)
 		{
-			byte[] digest = createDigestInfo(hash, digestAlgorithm.getJcaName());
-			return verify(digest, signature, key, Pkcs11SignatureAlgorithm.RSA);
+			byte[] digest = createDigestInfo(session, hash, digestAlgorithm.getJcaName());
+			return verify(session, digest, signature, key, Pkcs11SignatureAlgorithm.RSA);
 		}
 		else if (key instanceof Pkcs11EcPublicKey)
 		{
-			return verify(hash, signature, key, Pkcs11SignatureAlgorithm.EC);
+			return verify(session, hash, signature, key, Pkcs11SignatureAlgorithm.EC);
 		}
 		else
 		{
@@ -311,33 +301,33 @@ public class Pkcs11ClientApi implements IPkcs11ClientApi
 	}  	
 
 	@Override
-	public List<Pkcs11Key> listAllKeys()
+	public List<Pkcs11Key> listAllKeys(Pkcs11Session session)
 	{
-		return keyService.listAllKeys();
+		return keyService.listAllKeys(session);
 	}
 	
 	@Override
-	public List<Pkcs11Key> listKeys(Pkcs11KeyQuery query)
+	public List<Pkcs11Key> listKeys(Pkcs11Session session, Pkcs11KeyQuery query)
 	{
-		return keyService.listKeys(query);
+		return keyService.listKeys(session, query);
 	}
 	
 	@Override
-	public Pkcs11KeyPair findKeyPair(String label)
+	public Pkcs11KeyPair findKeyPair(Pkcs11Session session, String label)
 	{
-		return keyService.findKeyPair(label);
+		return keyService.findKeyPair(session, label);
 	}
 
 	
 	@Override
-	public byte[] createDigestInfo(byte[] digest, String hashAlgorithm) 
+	public byte[] createDigestInfo(Pkcs11Session session, byte[] digest, String hashAlgorithm) 
 	{
 		byte[] digestInfo = Pkcs1DigestInfo.buildDigestInfo(hashAlgorithm, digest);
 		return digestInfo;
 	}
 	
 	@Override
-	public void deleteKey(Pkcs11Key key)
+	public void deleteKey(Pkcs11Session session, Pkcs11Key key)
 	{
 		if (key != null)
 		{
@@ -346,15 +336,15 @@ public class Pkcs11ClientApi implements IPkcs11ClientApi
 	}
 	
 	@Override
-	public void deleteKeyPair(Pkcs11KeyPair keyPair)
+	public void deleteKeyPair(Pkcs11Session session, Pkcs11KeyPair keyPair)
 	{
 		if (keyPair != null)
 		{
 			Pkcs11Key privateKey = keyPair.getPrivate();
 			Pkcs11Key publicKey  = keyPair.getPublic();
 			
-      deleteKey(publicKey);
-      deleteKey(privateKey);
+      deleteKey(session, publicKey);
+      deleteKey(session, privateKey);
 		}
 		else
 		{
@@ -363,7 +353,7 @@ public class Pkcs11ClientApi implements IPkcs11ClientApi
 	}
 
 	@Override
-	public void deleteKeyPair(long handlePrivateKey, long handlePublicKey)
+	public void deleteKeyPair(Pkcs11Session session, long handlePrivateKey, long handlePublicKey)
 	{
 		coreApi.destroyObject(session, handlePrivateKey);
 		coreApi.destroyObject(session, handlePublicKey);
@@ -371,27 +361,27 @@ public class Pkcs11ClientApi implements IPkcs11ClientApi
 
 
 	@Override
-	public IPkcs11KeyService createKeyService(Pkcs11Session session)
+	public IPkcs11KeyService createKeyService()
 	{
-		return coreApi.createKeyService(session);
+		return coreApi.createKeyService();
 	}
 
 	@Override
-	public IPkcs11EncryptionService createEncryptionService(Pkcs11Session session)
+	public IPkcs11EncryptionService createEncryptionService()
 	{
-		return coreApi.createEncryptionService(session);
+		return coreApi.createEncryptionService();
 	}
 
 	@Override
-	public IPkcs11SignatureService createSignatureService(Pkcs11Session session, int mechanism)
+	public IPkcs11SignatureService createSignatureService(int mechanism)
 	{
-		return coreApi.createSignatureService(session, mechanism);
+		return coreApi.createSignatureService(mechanism);
 	}
 
 	@Override
-	public Pkcs11DefaultKeyImportExportService createDefaultKeyImportExportService(Pkcs11Session session)
+	public Pkcs11DefaultKeyImportExportService createDefaultKeyImportExportService()
 	{
-		return coreApi.createDefaultKeyImportExportService(session);
+		return coreApi.createDefaultKeyImportExportService();
 	}
 
 	@Override
@@ -413,27 +403,27 @@ public class Pkcs11ClientApi implements IPkcs11ClientApi
 	}
 
 	@Override
-	public Pkcs11Slot getSlotInfo()
+	public Pkcs11Slot getSlotInfo(long slotId)
 	{
-		return coreApi.getSlotInfo(getSlotId());
+		return coreApi.getSlotInfo(slotId);
 	}
 
 	@Override
-	public List<Long> getMechanismList()
+	public List<Long> getMechanismList(Pkcs11Session session)
 	{
-		return coreApi.getMechanismList(getSlotId());
+		return coreApi.getMechanismList(getSlotId(session));
 	}
 
 	@Override
-	public Pkcs11MechanismInfo getMechanismInfo(long mechanismType)
+	public Pkcs11MechanismInfo getMechanismInfo(Pkcs11Session session, long mechanismType)
 	{
-		return coreApi.getMechanismInfo(getSlotId(), mechanismType);
+		return coreApi.getMechanismInfo(getSlotId(session), mechanismType);
 	}
 
 	@Override
-	public boolean isMechanismSupported(long requestedMechanism)
+	public boolean isMechanismSupported(Pkcs11Session session, long requestedMechanism)
 	{
-		return coreApi.isMechanismSupported(getSlotId(), requestedMechanism);
+		return coreApi.isMechanismSupported(getSlotId(session), requestedMechanism);
 	}
 
 	
@@ -476,22 +466,6 @@ public class Pkcs11ClientApi implements IPkcs11ClientApi
 		}
 	}	
 
-	private static long getFirstSlotId(IPkcs11CoreApi coreApi)
-	{
-		List<Pkcs11Slot> slotList = coreApi.getSlotList();
-		if (slotList.size() > 0)
-		{
-			long  firstSlotId = slotList.get(0).getSlotId();
-			return firstSlotId;
-		}
-		else
-		{
-			// logger.info("No slots found");
-			// logger.info("Program terminated");
-			return -1;
-		}	
-	}
-
   private Pkcs11DigestProvider toHashFunction()
 	{
 		return (data, digestAlgorithm) -> {
@@ -509,27 +483,27 @@ public class Pkcs11ClientApi implements IPkcs11ClientApi
 
 
 	@Override
-	public long getModulusBits(Pkcs11Key key)
+	public long getModulusBits(Pkcs11Session session, Pkcs11Key key)
 	{
-		IPkcs11Attribute attribute = coreApi.readAttribute(session, key.getKeyHandle(), Pkcs11Constants.CKA_MODULUS_BITS);
+		IPkcs11Attribute attribute = coreApi.getAttributeValue(session, key.getKeyHandle(), Pkcs11Constants.CKA_MODULUS_BITS);
 		return attribute.asLong();
 	}
 
 
 
 	@Override
-	public byte[] getExponent(Pkcs11Key key)
+	public byte[] getExponent(Pkcs11Session session, Pkcs11Key key)
 	{
-		IPkcs11Attribute attribute = coreApi.readAttribute(session, key.getKeyHandle(), Pkcs11Constants.CKA_PUBLIC_EXPONENT);
+		IPkcs11Attribute attribute = coreApi.getAttributeValue(session, key.getKeyHandle(), Pkcs11Constants.CKA_PUBLIC_EXPONENT);
 		return attribute.asBytes();
 	}
 
 
 
 	@Override
-	public byte[] getEC_Params(Pkcs11Key key)
+	public byte[] getEC_Params(Pkcs11Session session, Pkcs11Key key)
 	{
-		IPkcs11Attribute attribute = coreApi.readAttribute(session, key.getKeyHandle(), Pkcs11Constants.CKA_EC_PARAMS);
+		IPkcs11Attribute attribute = coreApi.getAttributeValue(session, key.getKeyHandle(), Pkcs11Constants.CKA_EC_PARAMS);
 		return attribute.asBytes();
 	}
 
@@ -549,28 +523,21 @@ public class Pkcs11ClientApi implements IPkcs11ClientApi
   	  return;
   	}
   	
-  	logger.info("Logging out");
-    logout(session);
-
-    logger.info("Closing session");
-  	closeSession(session); 
-  	
-  	
   	logger.info("Closing connection to HSM");
   	finalizeModule();  
 
   	logger.info("PKCS#11: Shutdown-Hook terminated.");
   }
   
-  private long getSlotId()
+  private long getSlotId(Pkcs11Session session)
   {
   	return session.getSlotId();
   }
 
 	@Override
-	public Pkcs11TokenInfo getTokenInfo()
+	public Pkcs11TokenInfo getTokenInfo(long slotId)
 	{
-		return coreApi.getTokenInfo(getSlotId());
+		return coreApi.getTokenInfo(slotId);
 	}
 
 	@Override
@@ -578,6 +545,7 @@ public class Pkcs11ClientApi implements IPkcs11ClientApi
 	{
 		return coreApi.getInfo();
 	}
+
 }
 
 

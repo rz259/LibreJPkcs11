@@ -12,9 +12,9 @@ public final class Pkcs11DigestServiceFactory
 	public static IPkcs11DigestService createDigestService(Pkcs11Session session, int mechanism,
 	    IPkcs11CoreApi coreApi, IPkcs11NativeApi nativeApi)
 	{
-		if (isHardwareDigestSupported(mechanism, coreApi, session))
+		if (isHardwareDigestSupported(session, mechanism, coreApi))
 		{
-			return new Pkcs11HardwareDigestService(session, nativeApi, mechanism);
+			return new Pkcs11HardwareDigestService(nativeApi, mechanism);
 		}
 		else
 		{
@@ -22,12 +22,12 @@ public final class Pkcs11DigestServiceFactory
 		}
 	}
 	
-	public static IPkcs11DigestService createDigestService(Pkcs11Session session, int mechanism, boolean useHardwareHSM,
+	public static IPkcs11DigestService createDigestService(int mechanism, boolean useHardwareHSM,
 	    IPkcs11NativeApi nativeApi)
 	{
 		if (useHardwareHSM)
 		{
-			return new Pkcs11HardwareDigestService(session, nativeApi, mechanism);
+			return new Pkcs11HardwareDigestService(nativeApi, mechanism);
 		}
 		else
 		{
@@ -36,7 +36,7 @@ public final class Pkcs11DigestServiceFactory
 	}
 	
 
-	private static boolean isHardwareDigestSupported(int mechanism, IPkcs11CoreApi coreApi, Pkcs11Session session)
+	private static boolean isHardwareDigestSupported(Pkcs11Session session,  int mechanism, IPkcs11CoreApi coreApi)
 	{
 		List<Long> supportedMechanisms = coreApi.getMechanismList(session.getSlotId());
 		boolean supported = supportedMechanisms.contains((long) mechanism);

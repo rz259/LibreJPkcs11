@@ -1,5 +1,9 @@
 package de.rziegaus.pkcs11.exception;
 
+/**
+ * Pkcs11Exception 
+ * thrown by every method in core api and native api 
+ */
 public class Pkcs11Exception extends RuntimeException
 {
   private final long rc;

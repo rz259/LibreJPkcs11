@@ -11,19 +11,17 @@ import de.rziegaus.pkcs11.utils.Pkcs11FFM_Helper;
 
 public class Pkcs11HardwareDigestService implements IPkcs11DigestService
 {
-  private Pkcs11Session session;
   private IPkcs11NativeApi nativeApi;
   private long          algorithm;
   
-	public Pkcs11HardwareDigestService(Pkcs11Session session, IPkcs11NativeApi nativeApi, long algorithm)
+	public Pkcs11HardwareDigestService(IPkcs11NativeApi nativeApi, long algorithm)
 	{
-		this.session = session;
 		this.nativeApi = nativeApi;
 		this.algorithm = algorithm;
 	}
 
 	@Override
-	public void digestInit()
+	public void digestInit(Pkcs11Session session)
 	{
 		long sessionId = session.getSessionId();
 		
@@ -36,11 +34,10 @@ public class Pkcs11HardwareDigestService implements IPkcs11DigestService
 
 
 	@Override
-	public byte[] digest(byte[] message)
+	public byte[] digest(Pkcs11Session session, byte[] message)
 	{
 		long sessionId = session.getSessionId();
 		
-		digestInit();
 		try (Arena arena = Arena.ofConfined())
 		{
 			// get length of digest
@@ -60,7 +57,7 @@ public class Pkcs11HardwareDigestService implements IPkcs11DigestService
 	}
 	
 	@Override
-	public void digestUpdate(byte[] messagePart)
+	public void digestUpdate(Pkcs11Session session, byte[] messagePart)
 	{
 		long sessionId = session.getSessionId();
 		
@@ -72,7 +69,7 @@ public class Pkcs11HardwareDigestService implements IPkcs11DigestService
 	}
 
 	@Override
-	public byte[] digestFinal()
+	public byte[] digestFinal(Pkcs11Session session)
 	{
 		long sessionId = session.getSessionId();
 		
