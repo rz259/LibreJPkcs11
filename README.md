@@ -1,4 +1,4 @@
-# LibrePKCS11 API V2
+# LibrePKCS11 API V2 (v1.0.0)
 
 A Java API for interacting with PKCS#11 devices (HSMs and software tokens) using the Foreign Function & Memory API (FFM). This library provides a high-level interface for key management, object search, and cryptographic operations.
 
@@ -13,7 +13,7 @@ This project is licensed under the MIT License – see the [LICENSE](LICENSE) fi
 Use at your own risk. The author is not responsible for any damages or losses.
 
 
-# Differences to LibrePkcs11 V1
+# Differences to LibrePkcs11 V1 (v0.1.0)
 
 
 ## Supported PKCS#11 version
